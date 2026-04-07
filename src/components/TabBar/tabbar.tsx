@@ -1,12 +1,12 @@
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import React, { useEffect, useRef } from "react";
 import {
-    Animated,
-    Platform,
-    Pressable,
-    StyleSheet,
-    Text,
-    View,
+  Animated,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 
 import { Download, Home } from "lucide-react-native";
@@ -131,8 +131,9 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 12,
-    fontWeight: "600",
     letterSpacing: 0.1,
+    fontFamily: "Poppins_600SemiBold",
+    lineHeight: 18,
   },
 });
 

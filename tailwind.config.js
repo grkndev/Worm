@@ -4,7 +4,11 @@ module.exports = {
   content: ["./src/app/*.tsx", "./src/components/**/*.{js,jsx,ts,tsx}"],
   presets: [require("nativewind/preset")],
   theme: {
-    extend: {},
+    extend: {
+      fontFamily: {
+        sans: ["Poppins_400Regular", "sans-serif"],
+      },
+    },
   },
   plugins: [],
 };
