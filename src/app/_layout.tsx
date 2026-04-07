@@ -1,4 +1,5 @@
 import TabBarComponent from "@/components/TabBar/tabbar";
+import "@/global.css";
 import {
   DarkTheme,
   DefaultTheme,
