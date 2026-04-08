@@ -7,11 +7,7 @@ import {
   Poppins_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/poppins";
-import {
-  DarkTheme,
-  DefaultTheme,
-  ThemeProvider,
-} from "@react-navigation/native";
+import { DefaultTheme, ThemeProvider } from "@react-navigation/native";
 import { Tabs } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -39,11 +35,15 @@ export default function TabLayout() {
   }
 
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <StatusBar style="auto" />
+    <ThemeProvider
+      value={
+        DefaultTheme //colorScheme === "dark" ? DarkTheme : DefaultTheme
+      }
+    >
+      <StatusBar style="inverted" />
       <Tabs
         tabBar={(props) => <TabBarComponent {...props} />}
-        screenOptions={{ headerShown: false }}
+        screenOptions={{ headerShown: false, animation: "shift" }}
       >
         <Tabs.Screen name="index" />
         <Tabs.Screen name="downloads" />
