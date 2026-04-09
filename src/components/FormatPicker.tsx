@@ -256,7 +256,6 @@ function PresetCard({
     <Pressable
       onPress={onPress}
       style={({ pressed }) => ({
-        flex: 1,
         backgroundColor: pressed ? C.accentLight : color,
         borderRadius: 20,
         padding: 16,
@@ -317,7 +316,7 @@ function VideoFormatRow({
     <Pressable
       onPress={onSelect}
       style={({ pressed }) => ({
-        backgroundColor: pressed ? C.accentLight : C.cardBg,
+        backgroundColor: pressed ? C.accentLight : C.inputBg,
         borderTopLeftRadius: topRadius,
         borderTopRightRadius: topRadius,
         borderBottomLeftRadius: bottomRadius,
