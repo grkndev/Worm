@@ -193,12 +193,14 @@ export default function FormatPicker({ visible, result, onSelect, onClose }: Pro
                 title="Best All"
                 description="En yüksek kalite · mp4"
                 icon={require("@/assets/hd.xml")}
+                color="#D0BCFF"
                 onPress={handleBestAll}
               />
               <PresetCard
                 title="Only Audio"
                 description="En iyi ses kalitesi · mp3"
                 icon={require("@/assets/volume.xml")}
+                color="#B3C8F5"
                 onPress={() => onSelect("best-audio", "mp3")}
               />
             </View>
@@ -240,11 +242,13 @@ function PresetCard({
   title,
   description,
   icon,
+  color,
   onPress,
 }: {
   title: string;
   description: string;
   icon: number;
+  color: string;
   onPress: () => void;
 }) {
   return (
@@ -252,7 +256,7 @@ function PresetCard({
       onPress={onPress}
       style={({ pressed }) => ({
         flex: 1,
-        backgroundColor: pressed ? C.accentLight : C.presetBg,
+        backgroundColor: pressed ? C.accentLight : color,
         borderRadius: 20,
         padding: 16,
       })}
