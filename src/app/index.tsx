@@ -2,6 +2,7 @@ import FormatPicker from "@/components/FormatPicker";
 import { api, DownloadStage, InspectResult } from "@/services/api";
 import { ActiveJob, useStore } from "@/store";
 import {
+  AlertDialog,
   Column,
   FilledTonalIconButton,
   Host,
@@ -13,6 +14,7 @@ import {
   Shape,
   Spacer,
   Surface,
+  TextButton,
 } from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
@@ -25,7 +27,6 @@ import {
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   Image,
   Pressable,
   Text,
@@ -60,6 +61,7 @@ export default function Home() {
     null,
   );
   const [pickerVisible, setPickerVisible] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleSubmit = async () => {
     const trimmed = url.trim();
@@ -71,7 +73,7 @@ export default function Home() {
       setInspectResult(result);
       setPickerVisible(true);
     } catch (e: any) {
-      Alert.alert("Error", e.message ?? "Could not fetch video info");
+      setErrorMsg(e.message ?? "Could not fetch video info");
     } finally {
       setInspecting(false);
     }
@@ -90,7 +92,7 @@ export default function Home() {
     try {
       await startDownload(currentUrl, formatId, title, thumbnail, outputExt);
     } catch (e: any) {
-      Alert.alert("Error", e.message ?? "Could not start download");
+      setErrorMsg(e.message ?? "Could not start download");
     }
   };
 
@@ -287,6 +289,21 @@ export default function Home() {
           setInspectResult(null);
         }}
       />
+
+      {/* ── Error Dialog ─────────────────────────────── */}
+      {errorMsg && (
+        <Host matchContents colorScheme="light">
+          <AlertDialog onDismissRequest={() => setErrorMsg(null)}>
+            <AlertDialog.Title>Hata</AlertDialog.Title>
+            <AlertDialog.Text>{errorMsg}</AlertDialog.Text>
+            <AlertDialog.ConfirmButton>
+              <TextButton onClick={() => setErrorMsg(null)}>
+                <JCText>Tamam</JCText>
+              </TextButton>
+            </AlertDialog.ConfirmButton>
+          </AlertDialog>
+        </Host>
+      )}
     </View>
   );
 }

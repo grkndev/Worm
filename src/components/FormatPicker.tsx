@@ -1,5 +1,10 @@
 import React from "react";
 import {
+  Host,
+  Icon,
+  Text as JCText,
+} from "@expo/ui/jetpack-compose";
+import {
   Image,
   Modal,
   Pressable,
@@ -58,20 +63,16 @@ type Props = {
 
 function findBestAudioId(formats: Format[]): string {
   const audioOnly = formats.filter((f) => !f.hasVideo && f.hasAudio);
-  // Prefer m4a (AAC) — best compatibility with mp4 container, no transcoding needed
   const m4a = audioOnly
     .filter((f) => f.ext === "m4a")
     .sort((a, b) => (b.fileSizeBytes ?? 0) - (a.fileSizeBytes ?? 0));
   if (m4a.length > 0) return m4a[0].formatId;
-  // Fall back to highest bitrate audio
   const best = audioOnly.sort((a, b) => (b.fileSizeBytes ?? 0) - (a.fileSizeBytes ?? 0));
   return best[0]?.formatId ?? "bestaudio";
 }
 
 function buildVideoFormatId(format: Format, allFormats: Format[]): string {
-  // Combined format (already has audio) — no merge needed
   if (format.hasAudio) return format.formatId;
-  // Video-only DASH stream — pair with explicit best audio ID
   const audioId = findBestAudioId(allFormats);
   return `${format.formatId}+${audioId}`;
 }
@@ -85,24 +86,12 @@ export default function FormatPicker({ visible, result, onSelect, onClose }: Pro
     ),
   );
 
-  // DEBUG — remove after confirming format selection works
-  console.log("[FormatPicker] all formats:", result.formats.map(f => ({
-    id: f.formatId, ext: f.ext, height: f.height, hasVideo: f.hasVideo, hasAudio: f.hasAudio
-  })));
-  console.log("[FormatPicker] videoFormats ≥480p:", videoFormats.map(f => ({
-    id: f.formatId, ext: f.ext, height: f.height, hasAudio: f.hasAudio
-  })));
-
   const handleBestAll = () => {
-    // Prefer mp4 video formats — avoids cross-container merging (webm+m4a→mp4)
-    // which requires backend to pass --merge-output-format correctly.
-    // mp4 video + m4a audio → simple remux, no transcoding needed.
     const mp4Formats = videoFormats.filter((f) => f.ext === "mp4");
     const bestFormat = mp4Formats[0] ?? videoFormats[0];
     const formatId = bestFormat
       ? buildVideoFormatId(bestFormat, result.formats)
       : "best-video";
-    console.log("[FormatPicker] handleBestAll →", formatId);
     onSelect(formatId, "mp4");
   };
 
@@ -198,68 +187,20 @@ export default function FormatPicker({ visible, result, onSelect, onClose }: Pro
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingBottom: 40, paddingHorizontal: 20 }}
           >
-            {/* Action Buttons */}
+            {/* Preset Buttons */}
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 20 }}>
-              <Pressable
+              <PresetCard
+                title="Best All"
+                description="En yüksek kalite · mp4"
+                icon={require("@/assets/hd.xml")}
                 onPress={handleBestAll}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  backgroundColor: pressed ? C.accentLight : C.presetBg,
-                  borderRadius: 16,
-                  padding: 14,
-                  alignItems: "center",
-                  gap: 4,
-                })}
-              >
-                <Text
-                  style={{
-                    fontFamily: "Poppins_600SemiBold",
-                    fontSize: 14,
-                    color: C.accent,
-                  }}
-                >
-                  Best All
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Poppins_400Regular",
-                    fontSize: 11,
-                    color: C.textSecondary,
-                  }}
-                >
-                  En yüksek kalite · mp4
-                </Text>
-              </Pressable>
-              <Pressable
+              />
+              <PresetCard
+                title="Only Audio"
+                description="En iyi ses kalitesi · mp3"
+                icon={require("@/assets/volume.xml")}
                 onPress={() => onSelect("best-audio", "mp3")}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  backgroundColor: pressed ? C.accentLight : C.presetBg,
-                  borderRadius: 16,
-                  padding: 14,
-                  alignItems: "center",
-                  gap: 4,
-                })}
-              >
-                <Text
-                  style={{
-                    fontFamily: "Poppins_600SemiBold",
-                    fontSize: 14,
-                    color: C.accent,
-                  }}
-                >
-                  Only Audio
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Poppins_400Regular",
-                    fontSize: 11,
-                    color: C.textSecondary,
-                  }}
-                >
-                  En iyi ses kalitesi · mp3
-                </Text>
-              </Pressable>
+              />
             </View>
 
             {/* Format list */}
@@ -295,6 +236,63 @@ export default function FormatPicker({ visible, result, onSelect, onClose }: Pro
   );
 }
 
+function PresetCard({
+  title,
+  description,
+  icon,
+  onPress,
+}: {
+  title: string;
+  description: string;
+  icon: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flex: 1,
+        backgroundColor: pressed ? C.accentLight : C.presetBg,
+        borderRadius: 20,
+        padding: 16,
+      })}
+    >
+      {/* Title row */}
+      <View
+        style={{
+          flexDirection: "row",
+          justifyContent: "space-between",
+          alignItems: "center",
+          marginBottom: 10,
+        }}
+      >
+        <Text
+          style={{
+            fontFamily: "Poppins_700Bold",
+            fontSize: 16,
+            color: C.textPrimary,
+          }}
+        >
+          {title}
+        </Text>
+        <Host matchContents colorScheme="light">
+          <Icon source={icon} size={26} tint={C.textPrimary} />
+        </Host>
+      </View>
+      {/* Description */}
+      <Text
+        style={{
+          fontFamily: "Poppins_400Regular",
+          fontSize: 12,
+          color: C.textSecondary,
+        }}
+      >
+        {description}
+      </Text>
+    </Pressable>
+  );
+}
+
 function VideoFormatRow({
   format,
   isFirst,
@@ -306,18 +304,21 @@ function VideoFormatRow({
   isLast: boolean;
   onSelect: () => void;
 }) {
+  const topRadius = isFirst ? 28 : 12;
+  const bottomRadius = isLast ? 28 : 12;
+
   return (
     <Pressable
       onPress={onSelect}
       style={({ pressed }) => ({
         backgroundColor: pressed ? C.accentLight : C.cardBg,
-        borderTopLeftRadius: isFirst ? 16 : 6,
-        borderTopRightRadius: isFirst ? 16 : 6,
-        borderBottomLeftRadius: isLast ? 16 : 6,
-        borderBottomRightRadius: isLast ? 16 : 6,
-        marginBottom: 2,
-        paddingHorizontal: 16,
-        paddingVertical: 14,
+        borderTopLeftRadius: topRadius,
+        borderTopRightRadius: topRadius,
+        borderBottomLeftRadius: bottomRadius,
+        borderBottomRightRadius: bottomRadius,
+        marginBottom: 3,
+        paddingHorizontal: 20,
+        paddingVertical: 16,
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
@@ -326,7 +327,7 @@ function VideoFormatRow({
       <Text
         style={{
           fontFamily: "Poppins_600SemiBold",
-          fontSize: 14,
+          fontSize: 15,
           color: C.textPrimary,
         }}
       >

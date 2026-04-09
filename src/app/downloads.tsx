@@ -1,5 +1,6 @@
 import { useStore } from "@/store";
 import {
+  AlertDialog,
   Column,
   FilledTonalIconButton,
   Host,
@@ -10,6 +11,7 @@ import {
   Shape,
   Spacer,
   Surface,
+  TextButton,
 } from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
@@ -19,8 +21,8 @@ import {
   size,
   weight,
 } from "@expo/ui/jetpack-compose/modifiers";
-import React from "react";
-import { Alert, Image, Text, View } from "react-native";
+import React, { useState } from "react";
+import { Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
@@ -69,16 +71,12 @@ function formatDate(iso: string): string {
 export default function Downloads() {
   const { top, bottom } = useSafeAreaInsets();
   const { completedDownloads, removeDownload } = useStore();
+  const [deleteJobId, setDeleteJobId] = useState<string | null>(null);
 
-  const handleDelete = (jobId: string) => {
-    Alert.alert("Kaldır", "Bu indirme geçmişten silinsin mi?", [
-      { text: "İptal", style: "cancel" },
-      {
-        text: "Sil",
-        style: "destructive",
-        onPress: () => removeDownload(jobId),
-      },
-    ]);
+  const handleDelete = (jobId: string) => setDeleteJobId(jobId);
+  const handleConfirmDelete = () => {
+    if (deleteJobId) removeDownload(deleteJobId);
+    setDeleteJobId(null);
   };
 
   return (
@@ -291,6 +289,26 @@ export default function Downloads() {
           </LazyColumn>
         )}
       </Host>
+
+      {/* ── Delete Confirmation Dialog ───────────────── */}
+      {deleteJobId && (
+        <Host matchContents colorScheme="light">
+          <AlertDialog onDismissRequest={() => setDeleteJobId(null)}>
+            <AlertDialog.Title>Kaldır</AlertDialog.Title>
+            <AlertDialog.Text>Bu indirme geçmişten silinsin mi?</AlertDialog.Text>
+            <AlertDialog.DismissButton>
+              <TextButton onClick={() => setDeleteJobId(null)}>
+                <JCText>İptal</JCText>
+              </TextButton>
+            </AlertDialog.DismissButton>
+            <AlertDialog.ConfirmButton>
+              <TextButton onClick={handleConfirmDelete}>
+                <JCText>Sil</JCText>
+              </TextButton>
+            </AlertDialog.ConfirmButton>
+          </AlertDialog>
+        </Host>
+      )}
     </View>
   );
 }
