@@ -252,6 +252,7 @@ function PresetCard({
   onPress: () => void;
 }) {
   return (
+    <View style={{ flex: 1 }}>
     <Pressable
       onPress={onPress}
       style={({ pressed }) => ({
@@ -272,7 +273,7 @@ function PresetCard({
       >
         <Text
           style={{
-            fontFamily: "Poppins_700Bold",
+            fontFamily: "Poppins_600SemiBold",
             fontSize: 16,
             color: C.textPrimary,
           }}
@@ -294,6 +295,7 @@ function PresetCard({
         {description}
       </Text>
     </Pressable>
+    </View>
   );
 }
 
@@ -323,29 +325,28 @@ function VideoFormatRow({
         marginBottom: 3,
         paddingHorizontal: 20,
         paddingVertical: 16,
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
       })}
     >
-      <Text
-        style={{
-          fontFamily: "Poppins_600SemiBold",
-          fontSize: 15,
-          color: C.textPrimary,
-        }}
-      >
-        {format.height}p
-      </Text>
-      <Text
-        style={{
-          fontFamily: "Poppins_400Regular",
-          fontSize: 13,
-          color: C.textSecondary,
-        }}
-      >
-        {format.fileSizeBytes ? `~${formatBytes(format.fileSizeBytes)}` : "mp4"}
-      </Text>
+      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+        <Text
+          style={{
+            fontFamily: "Poppins_600SemiBold",
+            fontSize: 15,
+            color: C.textPrimary,
+          }}
+        >
+          {format.height}p
+        </Text>
+        <Text
+          style={{
+            fontFamily: "Poppins_400Regular",
+            fontSize: 13,
+            color: C.textSecondary,
+          }}
+        >
+          {format.fileSizeBytes ? `~${formatBytes(format.fileSizeBytes)}` : "mp4"}
+        </Text>
+      </View>
     </Pressable>
   );
 }
