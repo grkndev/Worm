@@ -1,3 +1,6 @@
+import FormatPicker from "@/components/FormatPicker";
+import { api, DownloadStage, InspectResult } from "@/services/api";
+import { ActiveJob, useStore } from "@/store";
 import {
   Column,
   FilledTonalIconButton,
@@ -19,8 +22,16 @@ import {
   size,
   weight,
 } from "@expo/ui/jetpack-compose/modifiers";
-import React, { useState } from "react";
-import { Image, Pressable, Text, TextInput, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Pressable,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
@@ -38,54 +49,48 @@ const C = {
   divider: "#CAC4D0",
 };
 
-type DownloadItem = {
-  id: string;
-  title: string;
-  progress: number;
-  downloadedMb: number;
-  totalMb: number;
-};
-
-const mockDownloads: DownloadItem[] = [
-  {
-    id: "1",
-    title: "Video Title.mp4",
-    progress: 0.1,
-    downloadedMb: 10,
-    totalMb: 100,
-  },
-  {
-    id: "2",
-    title: "Video Title.mp4",
-    progress: 0.35,
-    downloadedMb: 35,
-    totalMb: 100,
-  },
-  {
-    id: "3",
-    title: "Video Title.mp4",
-    progress: 0.72,
-    downloadedMb: 72,
-    totalMb: 100,
-  },
-  {
-    id: "4",
-    title: "Video Title.mp4",
-    progress: 0.5,
-    downloadedMb: 256,
-    totalMb: 512,
-  },
-];
-
 export default function Home() {
   const { top, bottom } = useSafeAreaInsets();
+  const { activeJobs, startDownload, cancelJob } = useStore();
+
   const [url, setUrl] = useState("");
   const [inputKey, setInputKey] = useState(0);
+  const [inspecting, setInspecting] = useState(false);
+  const [inspectResult, setInspectResult] = useState<InspectResult | null>(
+    null,
+  );
+  const [pickerVisible, setPickerVisible] = useState(false);
 
-  const handleSubmit = () => {
-    if (url.trim()) {
-      setUrl("");
-      setInputKey((k) => k + 1);
+  const handleSubmit = async () => {
+    const trimmed = url.trim();
+    if (!trimmed || inspecting) return;
+
+    setInspecting(true);
+    try {
+      const result = await api.inspect(trimmed);
+      setInspectResult(result);
+      setPickerVisible(true);
+    } catch (e: any) {
+      Alert.alert("Error", e.message ?? "Could not fetch video info");
+    } finally {
+      setInspecting(false);
+    }
+  };
+
+  const handleFormatSelect = async (formatId: string, outputExt?: string) => {
+    setPickerVisible(false);
+    const currentUrl = url.trim();
+    const title = inspectResult?.title ?? "Untitled";
+    const thumbnail = inspectResult?.thumbnail;
+
+    setUrl("");
+    setInputKey((k) => k + 1);
+    setInspectResult(null);
+
+    try {
+      await startDownload(currentUrl, formatId, title, thumbnail, outputExt);
+    } catch (e: any) {
+      Alert.alert("Error", e.message ?? "Could not start download");
     }
   };
 
@@ -112,6 +117,7 @@ export default function Home() {
           key={inputKey}
           value={url}
           onChangeText={setUrl}
+          onSubmitEditing={handleSubmit}
           placeholder="Enter URL"
           placeholderTextColor={C.textSecondary}
           autoCapitalize="none"
@@ -133,7 +139,10 @@ export default function Home() {
         />
         <Pressable
           onPress={handleSubmit}
-          style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
+          disabled={inspecting}
+          style={({ pressed }) => ({
+            opacity: pressed || inspecting ? 0.7 : 1,
+          })}
         >
           <View
             style={{
@@ -148,13 +157,17 @@ export default function Home() {
               justifyContent: "center",
             }}
           >
-            <Host matchContents colorScheme="light">
-              <Icon
-                source={require("@/assets/send.xml")}
-                size={20}
-                tint={C.sendIcon}
-              />
-            </Host>
+            {inspecting ? (
+              <ActivityIndicator size="small" color={C.sendIcon} />
+            ) : (
+              <Host matchContents colorScheme="light">
+                <Icon
+                  source={require("@/assets/send.xml")}
+                  size={20}
+                  tint={C.sendIcon}
+                />
+              </Host>
+            )}
           </View>
         </Pressable>
       </View>
@@ -198,7 +211,7 @@ export default function Home() {
 
       {/* ── Download List ────────────────────────────── */}
       <Host colorScheme="light" style={{ flex: 1 }}>
-        {mockDownloads.length === 0 ? (
+        {activeJobs.length === 0 ? (
           <Column
             verticalArrangement="center"
             horizontalAlignment="center"
@@ -251,92 +264,159 @@ export default function Home() {
             }}
             modifiers={[fillMaxSize()]}
           >
-            {mockDownloads.map((item, index) => {
-              const isFirst = index === 0;
-              const isLast = index === mockDownloads.length - 1;
-              const topRadius = isFirst ? 28 : 12;
-              const bottomRadius = isLast ? 28 : 12;
-              return (
-                <Surface
-                  key={item.id}
-                  color={C.cardBg}
-                  shape={Shape.RoundedCorner({
-                    cornerRadii: {
-                      topStart: topRadius,
-                      topEnd: topRadius,
-                      bottomStart: bottomRadius,
-                      bottomEnd: bottomRadius,
-                    },
-                  })}
-                  modifiers={[fillMaxWidth()]}
-                >
-                  <Row
-                    verticalAlignment="center"
-                    horizontalArrangement={{ spacedBy: 12 }}
-                    modifiers={[fillMaxWidth(), padding(10, 12, 10, 12)]}
-                  >
-                    {/* Thumbnail */}
-                    <Surface
-                      color={C.thumb}
-                      shape={Shape.RoundedCorner({
-                        cornerRadii: {
-                          topStart: 16,
-                          topEnd: 16,
-                          bottomStart: 16,
-                          bottomEnd: 16,
-                        },
-                      })}
-                      modifiers={[size(114, 64)]}
-                    />
-
-                    {/* Title + Progress */}
-                    <Column
-                      verticalArrangement={{ spacedBy: 6 }}
-                      modifiers={[weight(1)]}
-                    >
-                      <JCText
-                        maxLines={1}
-                        overflow="ellipsis"
-                        color={C.textPrimary}
-                        style={{ typography: "bodyMedium" }}
-                      >
-                        {item.title}
-                      </JCText>
-                      <JCText
-                        color={C.textSecondary}
-                        style={{ typography: "bodySmall" }}
-                      >
-                        {`${item.downloadedMb} MB / ${item.totalMb} MB`}
-                      </JCText>
-                      <LinearWavyProgressIndicator
-                        progress={item.progress}
-                        color={C.progressFg}
-                        trackColor={C.progressBg}
-                        modifiers={[fillMaxWidth()]}
-                      />
-                    </Column>
-
-                    {/* Cancel */}
-                    <FilledTonalIconButton
-                      onClick={() => {}}
-                      colors={{
-                        containerColor: C.cancelBg,
-                        contentColor: C.cancelFg,
-                      }}
-                    >
-                      <Icon
-                        source={require("@/assets/close.xml")}
-                        size={16}
-                        tint={C.cancelFg}
-                      />
-                    </FilledTonalIconButton>
-                  </Row>
-                </Surface>
-              );
-            })}
+            {activeJobs.map((item, index) => (
+              <DownloadItemCard
+                key={item.jobId}
+                item={item}
+                isFirst={index === 0}
+                isLast={index === activeJobs.length - 1}
+                onCancel={() => cancelJob(item.jobId)}
+              />
+            ))}
           </LazyColumn>
         )}
       </Host>
+
+      {/* ── Format Picker Modal ──────────────────────── */}
+      <FormatPicker
+        visible={pickerVisible}
+        result={inspectResult}
+        onSelect={handleFormatSelect}
+        onClose={() => {
+          setPickerVisible(false);
+          setInspectResult(null);
+        }}
+      />
     </View>
+  );
+}
+
+// ── Stage labels ─────────────────────────────────────────────────────────────
+
+const STAGE_LABELS: Record<DownloadStage, string> = {
+  waiting: "Bekleniyor...",
+  video: "Video indiriliyor",
+  audio: "Ses indiriliyor",
+  merging: "Birleştiriliyor",
+  saving: "Cihaza indiriliyor",
+  done: "Tamamlandı",
+};
+
+// ── Smooth progress card ──────────────────────────────────────────────────────
+
+function DownloadItemCard({
+  item,
+  isFirst,
+  isLast,
+  onCancel,
+}: {
+  item: ActiveJob;
+  isFirst: boolean;
+  isLast: boolean;
+  onCancel: () => void;
+}) {
+  const topRadius = isFirst ? 28 : 12;
+  const bottomRadius = isLast ? 28 : 12;
+
+  const [displayProgress, setDisplayProgress] = useState(item.progress / 100);
+  const animRef = useRef<number | null>(null);
+  const currentRef = useRef(item.progress / 100);
+
+  useEffect(() => {
+    const target = item.progress / 100;
+    if (target === currentRef.current) return;
+
+    const from = currentRef.current;
+    const diff = target - from;
+    const duration = 1600; // slightly less than poll interval
+    const startTime = performance.now();
+
+    const tick = (now: number) => {
+      const t = Math.min((now - startTime) / duration, 1);
+      // ease-out cubic
+      const eased = 1 - Math.pow(1 - t, 3);
+      const value = from + diff * eased;
+      currentRef.current = value;
+      setDisplayProgress(value);
+      if (t < 1) {
+        animRef.current = requestAnimationFrame(tick);
+      }
+    };
+
+    if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    animRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (animRef.current !== null) cancelAnimationFrame(animRef.current);
+    };
+  }, [item.progress]);
+
+  return (
+    <Surface
+      color={C.cardBg}
+      shape={Shape.RoundedCorner({
+        cornerRadii: {
+          topStart: topRadius,
+          topEnd: topRadius,
+          bottomStart: bottomRadius,
+          bottomEnd: bottomRadius,
+        },
+      })}
+      modifiers={[fillMaxWidth()]}
+    >
+      <Row
+        verticalAlignment="center"
+        horizontalArrangement={{ spacedBy: 12 }}
+        modifiers={[fillMaxWidth(), padding(10, 12, 10, 12)]}
+      >
+        {/* Thumbnail placeholder */}
+        <Image
+          source={{ uri: item.thumbnail }}
+          style={{
+            borderRadius: 16,
+          }}
+          className="h-[64px] w-[114px]"
+          resizeMode="cover"
+        />
+
+        {/* Title + Progress */}
+        <Column verticalArrangement={{ spacedBy: 6 }} modifiers={[weight(1)]}>
+          <JCText
+            maxLines={1}
+            overflow="ellipsis"
+            color={C.textPrimary}
+            style={{ typography: "bodyMedium" }}
+          >
+            {item.title}
+          </JCText>
+          <JCText color={C.textSecondary} style={{ typography: "bodySmall" }}>
+            {STAGE_LABELS[item.stage ?? "waiting"]}
+            {item.stage !== "waiting" &&
+            item.stage !== "done" &&
+            item.progress > 0
+              ? `  ${item.progress}%`
+              : ""}
+          </JCText>
+          <LinearWavyProgressIndicator
+            progress={displayProgress}
+            color={C.progressFg}
+            trackColor={C.progressBg}
+            modifiers={[fillMaxWidth()]}
+          />
+        </Column>
+
+        {/* Cancel */}
+        <FilledTonalIconButton
+          onClick={onCancel}
+          colors={{ containerColor: C.cancelBg, contentColor: C.cancelFg }}
+        >
+          <Icon
+            source={require("@/assets/close.xml")}
+            size={16}
+            tint={C.cancelFg}
+          />
+        </FilledTonalIconButton>
+      </Row>
+    </Surface>
   );
 }

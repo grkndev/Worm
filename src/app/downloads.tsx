@@ -1,14 +1,15 @@
+import { useStore } from "@/store";
 import {
   Column,
   FilledTonalIconButton,
   Host,
   Icon,
+  Text as JCText,
   LazyColumn,
   Row,
   Shape,
   Spacer,
   Surface,
-  Text as JCText,
 } from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
@@ -19,63 +20,69 @@ import {
   weight,
 } from "@expo/ui/jetpack-compose/modifiers";
 import React from "react";
-import { Text, View } from "react-native";
+import { Alert, Image, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const C = {
   bg: "#FFFFFF",
   cardBg: "#F4EDFF",
   thumb: "#D0BCFF",
-  thumbAlt: "#C4B8F0",
   deleteBtn: "#D0BCFF",
-  shareBtn: "#E8DEF8",
   textPrimary: "#1D1B20",
   textSecondary: "#49454F",
   divider: "#CAC4D0",
   iconFg: "#1D192B",
+  accent: "#6750A4",
 };
 
-type DownloadedItem = {
-  id: string;
-  filename: string;
-  sizeMb: number;
-  type: "video" | "audio" | "image" | "document";
-  downloadedAt: string;
-};
-
-const mockDownloaded: DownloadedItem[] = [
-  { id: "1", filename: "Sunset_4K.mp4",       sizeMb: 312,  type: "video",    downloadedAt: "Today, 14:32" },
-  { id: "2", filename: "Podcast_Ep42.mp3",    sizeMb: 48,   type: "audio",    downloadedAt: "Today, 11:05" },
-  { id: "3", filename: "Photo_Album.zip",     sizeMb: 74,   type: "document", downloadedAt: "Yesterday" },
-  { id: "4", filename: "Tutorial_React.mp4",  sizeMb: 198,  type: "video",    downloadedAt: "Yesterday" },
-  { id: "5", filename: "Song_Cover.jpg",      sizeMb: 3,    type: "image",    downloadedAt: "Apr 6" },
-  { id: "6", filename: "Lecture_Notes.pdf",   sizeMb: 8,    type: "document", downloadedAt: "Apr 6" },
-];
-
-const TYPE_LABEL: Record<DownloadedItem["type"], string> = {
+const TYPE_LABEL = {
   video: "VIDEO",
   audio: "AUDIO",
   image: "IMAGE",
   document: "DOC",
-};
-
-const TYPE_COLOR: Record<DownloadedItem["type"], string> = {
+} as const;
+const TYPE_COLOR = {
   video: "#B39DDB",
   audio: "#9FA8DA",
   image: "#80DEEA",
   document: "#A5D6A7",
-};
+} as const;
 
-function formatSize(mb: number): string {
-  return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${mb} MB`;
+function formatBytes(bytes: number): string {
+  if (bytes >= 1073741824) return `${(bytes / 1073741824).toFixed(1)} GB`;
+  if (bytes >= 1048576) return `${(bytes / 1048576).toFixed(0)} MB`;
+  return `${(bytes / 1024).toFixed(0)} KB`;
+}
+
+function formatDate(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  const diffDays = Math.floor(
+    (now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24),
+  );
+  if (diffDays === 0)
+    return `Bugün, ${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
+  if (diffDays === 1) return "Dün";
+  return d.toLocaleDateString("tr-TR", { month: "short", day: "numeric" });
 }
 
 export default function Downloads() {
   const { top, bottom } = useSafeAreaInsets();
+  const { completedDownloads, removeDownload } = useStore();
+
+  const handleDelete = (jobId: string) => {
+    Alert.alert("Kaldır", "Bu indirme geçmişten silinsin mi?", [
+      { text: "İptal", style: "cancel" },
+      {
+        text: "Sil",
+        style: "destructive",
+        onPress: () => removeDownload(jobId),
+      },
+    ]);
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top }}>
-
       {/* ── Page Title ───────────────────────────────── */}
       <Text
         style={{
@@ -107,14 +114,14 @@ export default function Downloads() {
             color: C.textPrimary,
           }}
         >
-          {mockDownloaded.length} Files
+          {completedDownloads.length} Dosya
         </Text>
         <View style={{ flex: 1, height: 1, backgroundColor: C.divider }} />
       </View>
 
       {/* ── Downloads List ───────────────────────────── */}
       <Host colorScheme="light" style={{ flex: 1 }}>
-        {mockDownloaded.length === 0 ? (
+        {completedDownloads.length === 0 ? (
           <Column
             verticalArrangement="center"
             horizontalAlignment="center"
@@ -144,7 +151,7 @@ export default function Downloads() {
               color={C.textPrimary}
               style={{ typography: "titleMedium", textAlign: "center" }}
             >
-              No downloads yet
+              Henüz indirme yok
             </JCText>
 
             <Spacer modifiers={[size(0, 6)]} />
@@ -153,29 +160,25 @@ export default function Downloads() {
               color={C.textSecondary}
               style={{ typography: "bodySmall", textAlign: "center" }}
             >
-              Your completed downloads will appear here
+              Tamamlanan indirmeler burada görünecek
             </JCText>
           </Column>
         ) : (
           <LazyColumn
             verticalArrangement={{ spacedBy: 3 }}
-            contentPadding={{
-              start: 16,
-              end: 16,
-              top: 0,
-              bottom: bottom + 96,
-            }}
+            contentPadding={{ start: 16, end: 16, top: 0, bottom: bottom + 96 }}
             modifiers={[fillMaxSize()]}
           >
-            {mockDownloaded.map((item, index) => {
+            {completedDownloads.map((item, index) => {
               const isFirst = index === 0;
-              const isLast = index === mockDownloaded.length - 1;
+              const isLast = index === completedDownloads.length - 1;
               const topRadius = isFirst ? 28 : 12;
               const bottomRadius = isLast ? 28 : 12;
+              const fileType = item.type;
 
               return (
                 <Surface
-                  key={item.id}
+                  key={item.jobId}
                   color={C.cardBg}
                   shape={Shape.RoundedCorner({
                     cornerRadii: {
@@ -192,32 +195,44 @@ export default function Downloads() {
                     horizontalArrangement={{ spacedBy: 12 }}
                     modifiers={[fillMaxWidth(), padding(10, 12, 10, 12)]}
                   >
-                    {/* File type thumbnail */}
-                    <Surface
-                      color={TYPE_COLOR[item.type]}
-                      shape={Shape.RoundedCorner({
-                        cornerRadii: {
-                          topStart: 16,
-                          topEnd: 16,
-                          bottomStart: 16,
-                          bottomEnd: 16,
-                        },
-                      })}
-                      modifiers={[size(64, 64)]}
-                    >
-                      <Column
-                        verticalArrangement="center"
-                        horizontalAlignment="center"
-                        modifiers={[fillMaxSize()]}
+                    {/* Thumbnail or type badge */}
+                    {item.thumbnail ? (
+                      <Image
+                        source={{ uri: item.thumbnail }}
+                        style={{
+                          width: 64,
+                          height: 64,
+                          borderRadius: 16,
+                        }}
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Surface
+                        color={TYPE_COLOR[fileType]}
+                        shape={Shape.RoundedCorner({
+                          cornerRadii: {
+                            topStart: 16,
+                            topEnd: 16,
+                            bottomStart: 16,
+                            bottomEnd: 16,
+                          },
+                        })}
+                        modifiers={[size(64, 64)]}
                       >
-                        <JCText
-                          color="#FFFFFF"
-                          style={{ typography: "labelSmall" }}
+                        <Column
+                          verticalArrangement="center"
+                          horizontalAlignment="center"
+                          modifiers={[fillMaxSize()]}
                         >
-                          {TYPE_LABEL[item.type]}
-                        </JCText>
-                      </Column>
-                    </Surface>
+                          <JCText
+                            color="#FFFFFF"
+                            style={{ typography: "labelSmall" }}
+                          >
+                            {TYPE_LABEL[fileType]}
+                          </JCText>
+                        </Column>
+                      </Surface>
+                    )}
 
                     {/* File info */}
                     <Column
@@ -230,19 +245,34 @@ export default function Downloads() {
                         color={C.textPrimary}
                         style={{ typography: "bodyMedium" }}
                       >
-                        {item.filename}
+                        {item.title}
                       </JCText>
+                      {/* <JCText
+                        maxLines={1}
+                        overflow="ellipsis"
+                        color={C.textSecondary}
+                        style={{ typography: "bodySmall" }}
+                      >
+                        {item.fileName}
+                      </JCText> */}
                       <JCText
                         color={C.textSecondary}
                         style={{ typography: "bodySmall" }}
                       >
-                        {`${formatSize(item.sizeMb)}  ·  ${item.downloadedAt}`}
+                        {`${formatBytes(item.fileSizeBytes)}  ·  ${formatDate(item.savedAt)}`}
+                        {item.savedToGallery
+                          ? item.type === "video" || item.type === "image"
+                            ? "  · Galeriye eklendi"
+                            : "  · İndirilenler'e kaydedildi"
+                          : item.localPath
+                            ? "  · Cihaza kaydedildi"
+                            : ""}
                       </JCText>
                     </Column>
 
                     {/* Delete */}
                     <FilledTonalIconButton
-                      onClick={() => {}}
+                      onClick={() => handleDelete(item.jobId)}
                       colors={{
                         containerColor: C.deleteBtn,
                         contentColor: C.iconFg,

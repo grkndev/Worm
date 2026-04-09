@@ -1,5 +1,6 @@
 import TabBarComponent from "@/components/TabBar/tabbar";
 import "@/global.css";
+import { StoreProvider } from "@/store";
 import {
   Poppins_100Thin,
   Poppins_400Regular,
@@ -35,11 +36,12 @@ export default function TabLayout() {
   }
 
   return (
-    <ThemeProvider
-      value={
-        DefaultTheme //colorScheme === "dark" ? DarkTheme : DefaultTheme
-      }
-    >
+    <StoreProvider>
+      <ThemeProvider
+        value={
+          DefaultTheme //colorScheme === "dark" ? DarkTheme : DefaultTheme
+        }
+      >
       <StatusBar style="inverted" />
       <Tabs
         tabBar={(props) => <TabBarComponent {...props} />}
@@ -48,6 +50,7 @@ export default function TabLayout() {
         <Tabs.Screen name="index" />
         <Tabs.Screen name="downloads" />
       </Tabs>
-    </ThemeProvider>
+      </ThemeProvider>
+    </StoreProvider>
   );
 }
