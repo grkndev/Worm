@@ -294,8 +294,8 @@ export default function Home() {
       {errorMsg && (
         <Host matchContents colorScheme="light">
           <AlertDialog onDismissRequest={() => setErrorMsg(null)}>
-            <AlertDialog.Title>Hata</AlertDialog.Title>
-            <AlertDialog.Text>{errorMsg}</AlertDialog.Text>
+            <AlertDialog.Title><JCText>Hata</JCText></AlertDialog.Title>
+            <AlertDialog.Text><JCText>{errorMsg}</JCText></AlertDialog.Text>
             <AlertDialog.ConfirmButton>
               <TextButton onClick={() => setErrorMsg(null)}>
                 <JCText>Tamam</JCText>

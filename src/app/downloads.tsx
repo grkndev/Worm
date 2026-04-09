@@ -294,8 +294,8 @@ export default function Downloads() {
       {deleteJobId && (
         <Host matchContents colorScheme="light">
           <AlertDialog onDismissRequest={() => setDeleteJobId(null)}>
-            <AlertDialog.Title>Kaldır</AlertDialog.Title>
-            <AlertDialog.Text>Bu indirme geçmişten silinsin mi?</AlertDialog.Text>
+            <AlertDialog.Title><JCText>Kaldır</JCText></AlertDialog.Title>
+            <AlertDialog.Text><JCText>Bu indirme geçmişten silinsin mi?</JCText></AlertDialog.Text>
             <AlertDialog.DismissButton>
               <TextButton onClick={() => setDeleteJobId(null)}>
                 <JCText>İptal</JCText>
