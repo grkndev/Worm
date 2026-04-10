@@ -1,0 +1,15 @@
+export const C = {
+  bg: "#FFFFFF",
+  overlay: "rgba(0,0,0,0.5)",
+  cardBg: "#F4EDFF",
+  inputBg: "#E8DEF8",
+  accent: "#6750A4",
+  accentLight: "#D0BCFF",
+  textPrimary: "#1D1B20",
+  textSecondary: "#49454F",
+  divider: "#CAC4D0",
+  iconFg: "#1D192B",
+  progressFg: "#6750A4",
+  progressBg: "#E8DEF8",
+  presetBg: "#EDE7F6",
+} as const;

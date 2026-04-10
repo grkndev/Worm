@@ -1,16 +1,15 @@
+import DownloadItemCard from "@/components/DownloadItemCard";
 import FormatPicker from "@/components/FormatPicker";
-import { api, DownloadStage, InspectResult } from "@/services/api";
-import { ActiveJob, useStore } from "@/store";
+import { C } from "@/constants/colors";
+import { api, InspectResult } from "@/services/api";
+import { useStore } from "@/store";
 import {
   AlertDialog,
   Column,
-  FilledTonalIconButton,
   Host,
   Icon,
   Text as JCText,
   LazyColumn,
-  LinearWavyProgressIndicator,
-  Row,
   Shape,
   Spacer,
   Surface,
@@ -18,13 +17,10 @@ import {
 } from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
-  fillMaxWidth,
-  padding,
   paddingAll,
   size,
-  weight,
 } from "@expo/ui/jetpack-compose/modifiers";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -35,21 +31,6 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const C = {
-  bg: "#FFFFFF",
-  inputBg: "#E8DEF8",
-  cardBg: "#F4EDFF",
-  thumb: "#D0BCFF",
-  progressFg: "#6750A4",
-  progressBg: "#E8DEF8",
-  cancelBg: "#D0BCFF",
-  cancelFg: "#1D192B",
-  textPrimary: "#1D1B20",
-  textSecondary: "#49454F",
-  sendIcon: "#1D192B",
-  divider: "#CAC4D0",
-};
-
 export default function Home() {
   const { top, bottom } = useSafeAreaInsets();
   const { activeJobs, startDownload, cancelJob } = useStore();
@@ -57,9 +38,7 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [inputKey, setInputKey] = useState(0);
   const [inspecting, setInspecting] = useState(false);
-  const [inspectResult, setInspectResult] = useState<InspectResult | null>(
-    null,
-  );
+  const [inspectResult, setInspectResult] = useState<InspectResult | null>(null);
   const [pickerVisible, setPickerVisible] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -98,14 +77,14 @@ export default function Home() {
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top }}>
-      {/* ── Logo ─────────────────────────────────────── */}
+      {/* ── Logo ── */}
       <Image
         source={require("@/assets/worm.png")}
         resizeMode="contain"
         style={{ height: 24, width: "100%", marginTop: 16 }}
       />
 
-      {/* ── URL Input ────────────────────────────────── */}
+      {/* ── URL Input ── */}
       <View
         style={{
           flexDirection: "row",
@@ -160,13 +139,13 @@ export default function Home() {
             }}
           >
             {inspecting ? (
-              <ActivityIndicator size="small" color={C.sendIcon} />
+              <ActivityIndicator size="small" color={C.iconFg} />
             ) : (
               <Host matchContents colorScheme="light">
                 <Icon
                   source={require("@/assets/send.xml")}
                   size={20}
-                  tint={C.sendIcon}
+                  tint={C.iconFg}
                 />
               </Host>
             )}
@@ -174,7 +153,7 @@ export default function Home() {
         </Pressable>
       </View>
 
-      {/* ── Subtitle ─────────────────────────────────── */}
+      {/* ── Subtitle ── */}
       <Text
         style={{
           fontFamily: "Poppins_400Regular",
@@ -188,7 +167,7 @@ export default function Home() {
         Download any content as any type{"\n"}from any sources
       </Text>
 
-      {/* ── Section Header ───────────────────────────── */}
+      {/* ── Section Header ── */}
       <View
         style={{
           flexDirection: "row",
@@ -211,7 +190,7 @@ export default function Home() {
         <View style={{ flex: 1, height: 1, backgroundColor: C.divider }} />
       </View>
 
-      {/* ── Download List ────────────────────────────── */}
+      {/* ── Download List ── */}
       <Host colorScheme="light" style={{ flex: 1 }}>
         {activeJobs.length === 0 ? (
           <Column
@@ -232,7 +211,7 @@ export default function Home() {
                 <Icon
                   source={require("@/assets/download.xml")}
                   size={32}
-                  tint={C.cancelFg}
+                  tint={C.iconFg}
                 />
               </Column>
             </Surface>
@@ -279,7 +258,7 @@ export default function Home() {
         )}
       </Host>
 
-      {/* ── Format Picker Modal ──────────────────────── */}
+      {/* ── Format Picker Modal ── */}
       <FormatPicker
         visible={pickerVisible}
         result={inspectResult}
@@ -290,7 +269,7 @@ export default function Home() {
         }}
       />
 
-      {/* ── Error Dialog ─────────────────────────────── */}
+      {/* ── Error Dialog ── */}
       {errorMsg && (
         <Host matchContents colorScheme="light">
           <AlertDialog onDismissRequest={() => setErrorMsg(null)}>
@@ -305,135 +284,5 @@ export default function Home() {
         </Host>
       )}
     </View>
-  );
-}
-
-// ── Stage labels ─────────────────────────────────────────────────────────────
-
-const STAGE_LABELS: Record<DownloadStage, string> = {
-  waiting: "Bekleniyor...",
-  video: "Video indiriliyor",
-  audio: "Ses indiriliyor",
-  merging: "Birleştiriliyor",
-  saving: "Cihaza indiriliyor",
-  done: "Tamamlandı",
-};
-
-// ── Smooth progress card ──────────────────────────────────────────────────────
-
-function DownloadItemCard({
-  item,
-  isFirst,
-  isLast,
-  onCancel,
-}: {
-  item: ActiveJob;
-  isFirst: boolean;
-  isLast: boolean;
-  onCancel: () => void;
-}) {
-  const topRadius = isFirst ? 28 : 12;
-  const bottomRadius = isLast ? 28 : 12;
-
-  const [displayProgress, setDisplayProgress] = useState(item.progress / 100);
-  const animRef = useRef<number | null>(null);
-  const currentRef = useRef(item.progress / 100);
-
-  useEffect(() => {
-    const target = item.progress / 100;
-    if (target === currentRef.current) return;
-
-    const from = currentRef.current;
-    const diff = target - from;
-    const duration = 1600; // slightly less than poll interval
-    const startTime = performance.now();
-
-    const tick = (now: number) => {
-      const t = Math.min((now - startTime) / duration, 1);
-      // ease-out cubic
-      const eased = 1 - Math.pow(1 - t, 3);
-      const value = from + diff * eased;
-      currentRef.current = value;
-      setDisplayProgress(value);
-      if (t < 1) {
-        animRef.current = requestAnimationFrame(tick);
-      }
-    };
-
-    if (animRef.current !== null) cancelAnimationFrame(animRef.current);
-    animRef.current = requestAnimationFrame(tick);
-
-    return () => {
-      if (animRef.current !== null) cancelAnimationFrame(animRef.current);
-    };
-  }, [item.progress]);
-
-  return (
-    <Surface
-      color={C.cardBg}
-      shape={Shape.RoundedCorner({
-        cornerRadii: {
-          topStart: topRadius,
-          topEnd: topRadius,
-          bottomStart: bottomRadius,
-          bottomEnd: bottomRadius,
-        },
-      })}
-      modifiers={[fillMaxWidth()]}
-    >
-      <Row
-        verticalAlignment="center"
-        horizontalArrangement={{ spacedBy: 12 }}
-        modifiers={[fillMaxWidth(), padding(10, 12, 10, 12)]}
-      >
-        {/* Thumbnail placeholder */}
-        <Image
-          source={{ uri: item.thumbnail }}
-          style={{
-            borderRadius: 16,
-          }}
-          className="h-[64px] w-[114px]"
-          resizeMode="cover"
-        />
-
-        {/* Title + Progress */}
-        <Column verticalArrangement={{ spacedBy: 6 }} modifiers={[weight(1)]}>
-          <JCText
-            maxLines={1}
-            overflow="ellipsis"
-            color={C.textPrimary}
-            style={{ typography: "bodyMedium" }}
-          >
-            {item.title}
-          </JCText>
-          <JCText color={C.textSecondary} style={{ typography: "bodySmall" }}>
-            {STAGE_LABELS[item.stage ?? "waiting"]}
-            {item.stage !== "waiting" &&
-            item.stage !== "done" &&
-            item.progress > 0
-              ? `  ${item.progress}%`
-              : ""}
-          </JCText>
-          <LinearWavyProgressIndicator
-            progress={displayProgress}
-            color={C.progressFg}
-            trackColor={C.progressBg}
-            modifiers={[fillMaxWidth()]}
-          />
-        </Column>
-
-        {/* Cancel */}
-        <FilledTonalIconButton
-          onClick={onCancel}
-          colors={{ containerColor: C.cancelBg, contentColor: C.cancelFg }}
-        >
-          <Icon
-            source={require("@/assets/close.xml")}
-            size={16}
-            tint={C.cancelFg}
-          />
-        </FilledTonalIconButton>
-      </Row>
-    </Surface>
   );
 }
