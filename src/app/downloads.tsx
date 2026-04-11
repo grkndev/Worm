@@ -120,7 +120,7 @@ export default function Downloads() {
       <Host colorScheme="light" style={{ flex: 1 }}>
         {completedDownloads.length === 0 ? (
           <Column
-            verticalArrangement="center"
+            verticalArrangement="top"
             horizontalAlignment="center"
             modifiers={[fillMaxSize(), paddingAll(32)]}
           >

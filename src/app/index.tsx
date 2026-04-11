@@ -49,7 +49,9 @@ export default function Home() {
   const [url, setUrl] = useState("");
   const [inputKey, setInputKey] = useState(0);
   const [inspecting, setInspecting] = useState(false);
-  const [inspectResult, setInspectResult] = useState<InspectResult | null>(null);
+  const [inspectResult, setInspectResult] = useState<InspectResult | null>(
+    null,
+  );
   const [pickerVisible, setPickerVisible] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -236,7 +238,7 @@ export default function Home() {
       <Host colorScheme="light" style={{ flex: 1 }}>
         {activeJobs.length === 0 ? (
           <Column
-            verticalArrangement="center"
+            verticalArrangement="top"
             horizontalAlignment="center"
             modifiers={[fillMaxSize(), paddingAll(32)]}
           >
