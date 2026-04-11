@@ -10,9 +10,9 @@ export function formatDate(iso: string): string {
   const now = new Date();
   const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
   if (diffDays === 0)
-    return `Bugün, ${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
-  if (diffDays === 1) return "Dün";
-  return d.toLocaleDateString("tr-TR", { month: "short", day: "numeric" });
+    return `Today, ${d.getHours().toString().padStart(2, "0")}:${d.getMinutes().toString().padStart(2, "0")}`;
+  if (diffDays === 1) return "Yesterday";
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
 export function formatDuration(seconds: number): string {

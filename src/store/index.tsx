@@ -172,8 +172,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
           if (job.status === "failed") {
             Alert.alert(
-              "İndirme başarısız",
-              job.error ?? "Bilinmeyen bir hata oluştu.",
+              "Download failed",
+              job.error ?? "An unknown error occurred.",
             );
           }
         }

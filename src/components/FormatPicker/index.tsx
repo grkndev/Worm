@@ -151,7 +151,7 @@ export default function FormatPicker({
                 color={C.textSecondary}
                 style={{ typography: "bodySmall" }}
               >
-                En yüksek kalite · mp4
+                Best quality · mp4
               </JCText>
             </Column>
           </Surface>
@@ -193,7 +193,7 @@ export default function FormatPicker({
                 color={C.textSecondary}
                 style={{ typography: "bodySmall" }}
               >
-                En iyi ses kalitesi · mp3
+                Best audio quality · mp3
               </JCText>
             </Column>
           </Surface>
@@ -210,7 +210,7 @@ export default function FormatPicker({
                 color={C.textSecondary}
                 style={{ typography: "labelSmall" }}
               >
-                FORMATLAR
+                FORMATS
               </JCText>
             </Row>
 

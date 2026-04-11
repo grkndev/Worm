@@ -20,9 +20,11 @@ import {
   paddingAll,
   size,
 } from "@expo/ui/jetpack-compose/modifiers";
-import React, { useState } from "react";
+import * as Clipboard from "expo-clipboard";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AppState,
   Image,
   Pressable,
   Text,
@@ -30,6 +32,15 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+function isUrl(text: string): boolean {
+  try {
+    const u = new URL(text);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
 
 export default function Home() {
   const { top, bottom } = useSafeAreaInsets();
@@ -42,21 +53,32 @@ export default function Home() {
   const [pickerVisible, setPickerVisible] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const handleSubmit = async () => {
-    const trimmed = url.trim();
-    if (!trimmed || inspecting) return;
+  const inspectingRef = useRef(false);
+  const lastClipRef = useRef("");
 
+  const fetchUrl = async (target: string) => {
+    if (!target || inspectingRef.current) return;
+    inspectingRef.current = true;
     setInspecting(true);
+    setUrl(target);
+    setInputKey((k) => k + 1);
     try {
-      const result = await api.inspect(trimmed);
+      const result = await api.inspect(target);
       setInspectResult(result);
       setPickerVisible(true);
     } catch (e: any) {
       setErrorMsg(e.message ?? "Could not fetch video info");
     } finally {
+      inspectingRef.current = false;
       setInspecting(false);
     }
   };
+
+  // Ref keeps closure always fresh — avoids stale capture in AppState listener
+  const fetchUrlRef = useRef(fetchUrl);
+  fetchUrlRef.current = fetchUrl;
+
+  const handleSubmit = () => fetchUrl(url.trim());
 
   const handleFormatSelect = async (formatId: string, outputExt?: string) => {
     setPickerVisible(false);
@@ -74,6 +96,26 @@ export default function Home() {
       setErrorMsg(e.message ?? "Could not start download");
     }
   };
+
+  useEffect(() => {
+    const checkClipboard = async () => {
+      const text = (await Clipboard.getStringAsync()).trim();
+      if (!text || text === lastClipRef.current || !isUrl(text)) return;
+      lastClipRef.current = text;
+      fetchUrlRef.current(text);
+    };
+
+    checkClipboard();
+
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") return;
+      // Android'de uygulama tam odak almadan event gelir;
+      // kısa delay clipboard erişimini garantiler.
+      setTimeout(checkClipboard, 300);
+    });
+
+    return () => sub.remove();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top }}>
@@ -273,11 +315,15 @@ export default function Home() {
       {errorMsg && (
         <Host matchContents colorScheme="light">
           <AlertDialog onDismissRequest={() => setErrorMsg(null)}>
-            <AlertDialog.Title><JCText>Hata</JCText></AlertDialog.Title>
-            <AlertDialog.Text><JCText>{errorMsg}</JCText></AlertDialog.Text>
+            <AlertDialog.Title>
+              <JCText>Error</JCText>
+            </AlertDialog.Title>
+            <AlertDialog.Text>
+              <JCText>{errorMsg}</JCText>
+            </AlertDialog.Text>
             <AlertDialog.ConfirmButton>
               <TextButton onClick={() => setErrorMsg(null)}>
-                <JCText>Tamam</JCText>
+                <JCText>OK</JCText>
               </TextButton>
             </AlertDialog.ConfirmButton>
           </AlertDialog>

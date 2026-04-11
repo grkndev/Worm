@@ -20,12 +20,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { Image } from "react-native";
 
 const STAGE_LABELS: Record<DownloadStage, string> = {
-  waiting: "Bekleniyor...",
-  video: "Video indiriliyor",
-  audio: "Ses indiriliyor",
-  merging: "Birleştiriliyor",
-  saving: "Cihaza indiriliyor",
-  done: "Tamamlandı",
+  waiting: "Waiting...",
+  video: "Downloading video",
+  audio: "Downloading audio",
+  merging: "Merging",
+  saving: "Saving to device",
+  done: "Done",
 };
 
 type Props = {

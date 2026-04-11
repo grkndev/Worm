@@ -1,6 +1,7 @@
 import DownloadCard from "@/components/DownloadCard";
 import { C } from "@/constants/colors";
 import { useStore } from "@/store";
+import { PersistedDownload } from "@/store/persistence";
 import {
   AlertDialog,
   Column,
@@ -8,28 +9,51 @@ import {
   Icon,
   Text as JCText,
   LazyColumn,
+  SegmentedButton,
   Shape,
+  SingleChoiceSegmentedButtonRow,
   Spacer,
   Surface,
   TextButton,
 } from "@expo/ui/jetpack-compose";
 import {
   fillMaxSize,
+  fillMaxWidth,
   paddingAll,
   size,
 } from "@expo/ui/jetpack-compose/modifiers";
 import React, { useState } from "react";
-import { Text, View } from "react-native";
+import { Share, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+type FilterType = "all" | PersistedDownload["type"];
+
+const FILTERS: { key: FilterType; label: string }[] = [
+  { key: "all", label: "All" },
+  { key: "video", label: "Video" },
+  { key: "audio", label: "Audio" },
+  { key: "image", label: "Image" },
+  { key: "document", label: "Doc" },
+];
 
 export default function Downloads() {
   const { top, bottom } = useSafeAreaInsets();
   const { completedDownloads, removeDownload } = useStore();
   const [deleteJobId, setDeleteJobId] = useState<string | null>(null);
+  const [filter, setFilter] = useState<FilterType>("all");
+
+  const filtered =
+    filter === "all"
+      ? completedDownloads
+      : completedDownloads.filter((d) => d.type === filter);
 
   const handleConfirmDelete = () => {
     if (deleteJobId) removeDownload(deleteJobId);
     setDeleteJobId(null);
+  };
+
+  const handleShare = (item: PersistedDownload) => {
+    Share.share({ message: item.title, title: item.fileName });
   };
 
   return (
@@ -55,7 +79,7 @@ export default function Downloads() {
           gap: 8,
           marginTop: 20,
           marginHorizontal: 16,
-          marginBottom: 4,
+          marginBottom: 8,
         }}
       >
         <Text
@@ -65,10 +89,32 @@ export default function Downloads() {
             color: C.textPrimary,
           }}
         >
-          {completedDownloads.length} Dosya
+          {completedDownloads.length} Files
         </Text>
         <View style={{ flex: 1, height: 1, backgroundColor: C.divider }} />
       </View>
+
+      {/* ── Filter Row ── */}
+      {completedDownloads.length > 0 && (
+        <Host
+          colorScheme="light"
+          style={{ marginHorizontal: 16, marginBottom: 8 }}
+        >
+          <SingleChoiceSegmentedButtonRow modifiers={[fillMaxWidth()]}>
+            {FILTERS.map((f) => (
+              <SegmentedButton
+                key={f.key}
+                selected={filter === f.key}
+                onClick={() => setFilter(f.key)}
+              >
+                <SegmentedButton.Label>
+                  <JCText>{f.label}</JCText>
+                </SegmentedButton.Label>
+              </SegmentedButton>
+            ))}
+          </SingleChoiceSegmentedButtonRow>
+        </Host>
+      )}
 
       {/* ── Downloads List ── */}
       <Host colorScheme="light" style={{ flex: 1 }}>
@@ -102,7 +148,7 @@ export default function Downloads() {
               color={C.textPrimary}
               style={{ typography: "titleMedium", textAlign: "center" }}
             >
-              Henüz indirme yok
+              No downloads yet
             </JCText>
 
             <Spacer modifiers={[size(0, 6)]} />
@@ -111,7 +157,20 @@ export default function Downloads() {
               color={C.textSecondary}
               style={{ typography: "bodySmall", textAlign: "center" }}
             >
-              Tamamlanan indirmeler burada görünecek
+              Completed downloads will appear here
+            </JCText>
+          </Column>
+        ) : filtered.length === 0 ? (
+          <Column
+            verticalArrangement="center"
+            horizontalAlignment="center"
+            modifiers={[fillMaxSize(), paddingAll(32)]}
+          >
+            <JCText
+              color={C.textSecondary}
+              style={{ typography: "bodyMedium", textAlign: "center" }}
+            >
+              No {filter} files
             </JCText>
           </Column>
         ) : (
@@ -120,13 +179,14 @@ export default function Downloads() {
             contentPadding={{ start: 16, end: 16, top: 0, bottom: bottom + 96 }}
             modifiers={[fillMaxSize()]}
           >
-            {completedDownloads.map((item, index) => (
+            {filtered.map((item, index) => (
               <DownloadCard
                 key={item.jobId}
                 item={item}
                 isFirst={index === 0}
-                isLast={index === completedDownloads.length - 1}
+                isLast={index === filtered.length - 1}
                 onDelete={() => setDeleteJobId(item.jobId)}
+                onShare={() => handleShare(item)}
               />
             ))}
           </LazyColumn>
@@ -137,16 +197,20 @@ export default function Downloads() {
       {deleteJobId && (
         <Host matchContents colorScheme="light">
           <AlertDialog onDismissRequest={() => setDeleteJobId(null)}>
-            <AlertDialog.Title><JCText>Kaldır</JCText></AlertDialog.Title>
-            <AlertDialog.Text><JCText>Bu indirme geçmişten silinsin mi?</JCText></AlertDialog.Text>
+            <AlertDialog.Title>
+              <JCText>Remove</JCText>
+            </AlertDialog.Title>
+            <AlertDialog.Text>
+              <JCText>Remove this download from history?</JCText>
+            </AlertDialog.Text>
             <AlertDialog.DismissButton>
               <TextButton onClick={() => setDeleteJobId(null)}>
-                <JCText>İptal</JCText>
+                <JCText>Cancel</JCText>
               </TextButton>
             </AlertDialog.DismissButton>
             <AlertDialog.ConfirmButton>
               <TextButton onClick={handleConfirmDelete}>
-                <JCText>Sil</JCText>
+                <JCText>Delete</JCText>
               </TextButton>
             </AlertDialog.ConfirmButton>
           </AlertDialog>

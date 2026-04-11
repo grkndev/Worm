@@ -11,6 +11,7 @@ import {
   Surface,
 } from "@expo/ui/jetpack-compose";
 import {
+  clickable,
   fillMaxSize,
   fillMaxWidth,
   padding,
@@ -39,18 +40,19 @@ type Props = {
   isFirst: boolean;
   isLast: boolean;
   onDelete: () => void;
+  onShare: () => void;
 };
 
-export default function DownloadCard({ item, isFirst, isLast, onDelete }: Props) {
+export default function DownloadCard({ item, isFirst, isLast, onDelete, onShare }: Props) {
   const topRadius = isFirst ? 28 : 12;
   const bottomRadius = isLast ? 28 : 12;
 
   const saveLabel = item.savedToGallery
     ? item.type === "video" || item.type === "image"
-      ? "  · Galeriye eklendi"
-      : "  · İndirilenler'e kaydedildi"
+      ? "  · Added to gallery"
+      : "  · Saved to Downloads"
     : item.localPath
-      ? "  · Cihaza kaydedildi"
+      ? "  · Saved to device"
       : "";
 
   return (
@@ -64,7 +66,7 @@ export default function DownloadCard({ item, isFirst, isLast, onDelete }: Props)
           bottomEnd: bottomRadius,
         },
       })}
-      modifiers={[fillMaxWidth()]}
+      modifiers={[fillMaxWidth(), clickable(onShare)]}
     >
       <Row
         verticalAlignment="center"
