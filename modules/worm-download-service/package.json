@@ -1,0 +1,10 @@
+{
+  "name": "worm-download-service",
+  "version": "1.0.0",
+  "description": "Background download service with Android 16 Live Update Notifications",
+  "main": "src/index",
+  "private": true,
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

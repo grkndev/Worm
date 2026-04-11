@@ -8,6 +8,9 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "worm-download-service": [
+        "./modules/worm-download-service/src/index"
       ]
     }
   },

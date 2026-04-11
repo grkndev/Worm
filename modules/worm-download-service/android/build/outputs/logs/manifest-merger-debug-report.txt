@@ -1,0 +1,42 @@
+-- Merging decision tree log ---
+manifest
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:1:1-15:12
+INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:1:1-15:12
+	package
+		INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml
+	xmlns:android
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:1:11-69
+uses-permission#android.permission.FOREGROUND_SERVICE
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:3:5-77
+	android:name
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:3:22-74
+uses-permission#android.permission.FOREGROUND_SERVICE_DATA_SYNC
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:4:5-87
+	android:name
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:4:22-84
+uses-permission#android.permission.POST_NOTIFICATIONS
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:5:5-77
+	android:name
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:5:22-74
+uses-permission#android.permission.POST_PROMOTED_NOTIFICATIONS
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:6:5-86
+	android:name
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:6:22-83
+application
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:8:5-13:19
+service#com.grkndev.wormdownloadservice.DownloadForegroundService
+ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:9:9-12:56
+	android:exported
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:11:13-37
+	android:foregroundServiceType
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:12:13-53
+	android:name
+		ADDED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml:10:13-54
+uses-sdk
+INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml reason: use-sdk injection requested
+INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml
+INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml
+	android:targetSdkVersion
+		INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml
+	android:minSdkVersion
+		INJECTED from /Volumes/ExternalSSD/repo/rn/Worm/modules/worm-download-service/android/src/main/AndroidManifest.xml

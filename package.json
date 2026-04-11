@@ -11,6 +11,7 @@
     "lint": "expo lint"
   },
   "dependencies": {
+    "worm-download-service": "file:./modules/worm-download-service",
     "@expo-google-fonts/poppins": "^0.4.1",
     "@expo/ui": "~55.0.10",
     "@react-navigation/bottom-tabs": "^7.15.5",
@@ -53,5 +54,10 @@
     "tailwindcss": "^3.4.17",
     "typescript": "~5.9.2"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "searchPaths": ["./modules"]
+    }
+  }
 }
