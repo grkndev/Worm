@@ -115,7 +115,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     backgroundColor: PURPLE_CONTAINER,
     borderRadius: 999,
-    padding: 6,
+    padding: 4,
     gap: 2,
   },
   tabPressable: {

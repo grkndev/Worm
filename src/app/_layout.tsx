@@ -45,7 +45,7 @@ export default function TabLayout() {
       <StatusBar style="inverted" />
       <Tabs
         tabBar={(props) => <TabBarComponent {...props} />}
-        screenOptions={{ headerShown: false, animation: "shift" }}
+        screenOptions={{ headerShown: false, animation: "shift", sceneStyle: { backgroundColor: "#FFFFFF" } }}
       >
         <Tabs.Screen name="index" />
         <Tabs.Screen name="downloads" />
