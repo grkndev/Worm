@@ -6,7 +6,7 @@ export type PersistedDownload = {
   fileName: string;
   mimeType: string;
   fileSizeBytes: number;
-  type: "video" | "audio" | "image" | "document";
+  type: "video" | "audio";
   savedAt: string;
   savedToGallery: boolean;
   localPath?: string;

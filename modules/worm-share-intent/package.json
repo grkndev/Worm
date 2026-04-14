@@ -1,0 +1,10 @@
+{
+  "name": "worm-share-intent",
+  "version": "1.0.0",
+  "description": "Handles Android share intent to receive URLs from other apps",
+  "main": "src/index",
+  "private": true,
+  "peerDependencies": {
+    "expo": "*"
+  }
+}

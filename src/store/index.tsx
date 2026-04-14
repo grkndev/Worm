@@ -1,6 +1,11 @@
 import { api, FileInfo, Job, DownloadStage, deriveStage } from "@/services/api";
 import { API_BASE_URL } from "@/constants/config";
-import { PersistedDownload, loadPersistedDownloads, savePersistedDownloads } from "@/store/persistence";
+import {
+  PersistedDownload,
+  loadPersistedDownloads,
+  savePersistedDownloads,
+} from "@/store/persistence";
+import { useSettings } from "@/store/settings-context";
 import * as FileSystem from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
 import React, {
@@ -11,12 +16,19 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { Alert, AppState, AppStateStatus, PermissionsAndroid, Platform } from "react-native";
+import {
+  AppState,
+  AppStateStatus,
+  PermissionsAndroid,
+  Platform,
+} from "react-native";
 import { DownloadService } from "worm-download-service";
 
 export type ActiveJob = {
   jobId: string;
   url: string;
+  formatId: string;
+  outputExt?: string;
   title: string;
   thumbnail?: string;
   progress: number;
@@ -25,10 +37,22 @@ export type ActiveJob = {
   downloadToken: string | null;
 };
 
+export type QueuedJob = {
+  url: string;
+  formatId: string;
+  outputExt?: string;
+  title: string;
+  thumbnail?: string;
+};
+
 export type CompletedDownload = PersistedDownload;
+
+const MAX_CONCURRENT = 3;
+const FILES_DIR = (FileSystem.documentDirectory ?? "") + "worm_files/";
 
 type StoreContextType = {
   activeJobs: ActiveJob[];
+  queuedJobs: QueuedJob[];
   completedDownloads: CompletedDownload[];
   startDownload: (
     url: string,
@@ -38,116 +62,59 @@ type StoreContextType = {
     outputExt?: string,
   ) => Promise<void>;
   cancelJob: (jobId: string) => Promise<void>;
+  retryDownload: (jobId: string) => void;
   removeDownload: (jobId: string) => void;
 };
 
 const StoreContext = createContext<StoreContextType | null>(null);
 
-function mimeToType(mimeType: string): "video" | "audio" | "image" | "document" {
+function mimeToType(mimeType: string): "video" | "audio" {
   const base = mimeType.split("/")[0];
-  if (base === "video") return "video";
   if (base === "audio") return "audio";
-  if (base === "image") return "image";
-  return "document";
+  return "video";
 }
 
 async function requestNotificationPermission(): Promise<boolean> {
   if (Platform.OS !== "android") return true;
   const result = await PermissionsAndroid.request(
-    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS
+    PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
   );
   return result === PermissionsAndroid.RESULTS.GRANTED;
 }
 
+async function ensureFilesDir(): Promise<void> {
+  try {
+    const info = await FileSystem.getInfoAsync(FILES_DIR);
+    if (!info.exists) {
+      await FileSystem.makeDirectoryAsync(FILES_DIR, { intermediates: true });
+    }
+  } catch {}
+}
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const { settings } = useSettings();
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
   const [activeJobs, setActiveJobs] = useState<ActiveJob[]>([]);
-  const [completedDownloads, setCompletedDownloads] = useState<CompletedDownload[]>([]);
+  const [queuedJobs, setQueuedJobs] = useState<QueuedJob[]>([]);
+  const [completedDownloads, setCompletedDownloads] = useState<
+    CompletedDownload[]
+  >([]);
 
-  // Foreground polling timers (used when app is in foreground)
+  // Mutable refs for closure-safe access
+  const activeJobsRef = useRef<ActiveJob[]>([]);
+  const queueRef = useRef<QueuedJob[]>([]);
   const pollTimers = useRef<Record<string, ReturnType<typeof setInterval>>>({});
-
-  // Track which jobs are being handled by the background service
   const backgroundJobs = useRef<Set<string>>(new Set());
+
+  activeJobsRef.current = activeJobs;
 
   useEffect(() => {
     loadPersistedDownloads().then(setCompletedDownloads);
   }, []);
 
-  // Subscribe to background service events
-  useEffect(() => {
-    const progressSub = DownloadService.addProgressListener(({ jobId, progress, stage }) => {
-      setActiveJobs((prev) =>
-        prev.map((j) =>
-          j.jobId === jobId
-            ? { ...j, progress, stage: stage as DownloadStage, status: "active" }
-            : j
-        )
-      );
-    });
-
-    const completedSub = DownloadService.addCompletedListener(({ jobId, title, savedToGallery }) => {
-      setActiveJobs((prev) => {
-        const job = prev.find((j) => j.jobId === jobId);
-        const entry: PersistedDownload = {
-          jobId,
-          title,
-          fileName: `${title}.mp4`,
-          mimeType: "video/mp4",
-          fileSizeBytes: 0,
-          type: "video",
-          savedAt: new Date().toISOString(),
-          savedToGallery,
-          thumbnail: job?.thumbnail,
-        };
-        setCompletedDownloads((prevC) => {
-          const next = [entry, ...prevC];
-          savePersistedDownloads(next);
-          return next;
-        });
-        backgroundJobs.current.delete(jobId);
-        return prev.filter((j) => j.jobId !== jobId);
-      });
-    });
-
-    const failedSub = DownloadService.addFailedListener(({ jobId, error }) => {
-      backgroundJobs.current.delete(jobId);
-      setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
-      Alert.alert("İndirme başarısız", error);
-    });
-
-    return () => {
-      progressSub.remove();
-      completedSub.remove();
-      failedSub.remove();
-    };
-  }, []);
-
-  // When app goes to background, hand off foreground-polled jobs to native service
-  useEffect(() => {
-    const handleAppStateChange = (nextState: AppStateStatus) => {
-      if (nextState === "background" || nextState === "inactive") {
-        // Hand off any jobs still in foreground polling to the background service
-        setActiveJobs((prev) => {
-          for (const job of prev) {
-            if (!backgroundJobs.current.has(job.jobId)) {
-              stopPolling(job.jobId);
-              backgroundJobs.current.add(job.jobId);
-              DownloadService.startBackgroundJob(
-                job.jobId,
-                job.title,
-                job.thumbnail ?? null,
-                API_BASE_URL
-              );
-            }
-          }
-          return prev;
-        });
-      }
-    };
-
-    const sub = AppState.addEventListener("change", handleAppStateChange);
-    return () => sub.remove();
-  }, []);
+  // ── Helpers ──────────────────────────────────────────────────────────────
 
   const stopPolling = (jobId: string) => {
     if (pollTimers.current[jobId]) {
@@ -156,70 +123,113 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
-  const handleCompletion = useCallback(
-    async (jobId: string, downloadToken: string, title: string, thumbnail?: string) => {
-      let fileInfo: FileInfo | null = null;
+  const runningCount = () =>
+    activeJobsRef.current.filter(
+      (j) => j.status !== "failed" && j.status !== "cancelled",
+    ).length;
+
+  // ── Forward refs (mutual recursion between processQueue / _doStart) ──────
+
+  const processQueueRef = useRef<() => void>(null!);
+  const doStartRef = useRef<(
+    url: string,
+    formatId: string,
+    title: string,
+    thumbnail?: string,
+    outputExt?: string,
+  ) => Promise<void>>(null!);
+
+  // ── processQueue ──────────────────────────────────────────────────────────
+
+  processQueueRef.current = () => {
+    const slots = MAX_CONCURRENT - runningCount();
+    if (slots <= 0 || queueRef.current.length === 0) return;
+    const toStart = queueRef.current.splice(0, slots);
+    setQueuedJobs([...queueRef.current]);
+    toStart.forEach((job) =>
+      doStartRef.current(
+        job.url,
+        job.formatId,
+        job.title,
+        job.thumbnail,
+        job.outputExt,
+      ),
+    );
+  };
+
+  // ── handleCompletion ──────────────────────────────────────────────────────
+
+  const handleCompletion = async (
+    jobId: string,
+    downloadToken: string,
+    title: string,
+    thumbnail?: string,
+  ) => {
+    let fileInfo: FileInfo | null = null;
+    try {
+      fileInfo = await api.getFileInfo(downloadToken);
+    } catch (e) {
+      console.error("[store] getFileInfo failed:", e);
+    }
+
+    const fileName = fileInfo?.fileName ?? `${title}.mp4`;
+    const mimeType = fileInfo?.mimeType ?? "video/mp4";
+    const fileSizeBytes = fileInfo?.fileSizeBytes ?? 0;
+    const fileType = mimeToType(mimeType);
+    let savedToGallery = false;
+    let localPath: string | undefined;
+
+    if (fileInfo) {
       try {
-        fileInfo = await api.getFileInfo(downloadToken);
+        await ensureFilesDir();
+        const dest = FILES_DIR + fileName;
+        const result = await FileSystem.downloadAsync(
+          api.fileUrl(downloadToken),
+          dest,
+        );
+        localPath = result.uri;
       } catch (e) {
-        console.error("[store] getFileInfo failed:", e);
+        console.error("[store] downloadAsync failed:", e);
       }
 
-      const fileName = fileInfo?.fileName ?? `${title}.mp4`;
-      const mimeType = fileInfo?.mimeType ?? "video/mp4";
-      const fileSizeBytes = fileInfo?.fileSizeBytes ?? 0;
-      const fileType = mimeToType(mimeType);
-      let savedToGallery = false;
-      let localPath: string | undefined;
-
-      if (fileInfo) {
-        let cachedUri: string | null = null;
+      if (localPath && settingsRef.current.autoSaveGallery) {
         try {
-          const dest = (FileSystem.cacheDirectory ?? "") + fileInfo.fileName;
-          const result = await FileSystem.downloadAsync(api.fileUrl(downloadToken), dest);
-          cachedUri = result.uri;
-        } catch (e) {
-          console.error("[store] FileSystem.downloadAsync failed:", e);
-        }
-
-        if (cachedUri) {
-          try {
-            const { status } = await MediaLibrary.requestPermissionsAsync();
-            if (status === "granted") {
-              await MediaLibrary.saveToLibraryAsync(cachedUri);
-              savedToGallery = true;
-            }
-          } catch (e) {
-            console.error("[store] saveToLibraryAsync failed:", e);
+          const { status } = await MediaLibrary.requestPermissionsAsync();
+          if (status === "granted") {
+            await MediaLibrary.saveToLibraryAsync(localPath);
+            savedToGallery = true;
           }
-          try { await FileSystem.deleteAsync(cachedUri, { idempotent: true }); } catch {}
+        } catch (e) {
+          console.error("[store] saveToLibraryAsync failed:", e);
         }
       }
+    }
 
-      const entry: PersistedDownload = {
-        jobId,
-        title,
-        fileName,
-        mimeType,
-        fileSizeBytes,
-        type: fileType,
-        savedAt: new Date().toISOString(),
-        savedToGallery,
-        localPath,
-        thumbnail,
-      };
+    const entry: PersistedDownload = {
+      jobId,
+      title,
+      fileName,
+      mimeType,
+      fileSizeBytes,
+      type: fileType,
+      savedAt: new Date().toISOString(),
+      savedToGallery,
+      localPath,
+      thumbnail,
+    };
 
-      setCompletedDownloads((prev) => {
-        const next = [entry, ...prev];
-        savePersistedDownloads(next);
-        return next;
-      });
-      setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
-    },
-    [],
-  );
+    setCompletedDownloads((prev) => {
+      const next = [entry, ...prev];
+      savePersistedDownloads(next);
+      return next;
+    });
+    setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
+    processQueueRef.current();
+  };
 
-  const startPolling = useCallback((jobId: string, title: string, thumbnail?: string) => {
+  // ── startPolling ──────────────────────────────────────────────────────────
+
+  const startPolling = (jobId: string, title: string, thumbnail?: string) => {
     stopPolling(jobId);
     pollTimers.current[jobId] = setInterval(async () => {
       try {
@@ -232,7 +242,13 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setActiveJobs((prev) =>
           prev.map((j) =>
             j.jobId === jobId
-              ? { ...j, progress: job.progress, status: job.status, stage, downloadToken: job.downloadToken }
+              ? {
+                  ...j,
+                  progress: job.progress,
+                  status: job.status,
+                  stage,
+                  downloadToken: job.downloadToken,
+                }
               : j,
           ),
         );
@@ -240,30 +256,36 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (job.status === "completed" && job.downloadToken) {
           stopPolling(jobId);
           await handleCompletion(jobId, job.downloadToken, title, thumbnail);
-        } else if (job.status === "failed" || job.status === "cancelled") {
+        } else if (job.status === "failed") {
+          stopPolling(jobId);
+          // Keep job in activeJobs with failed status — user can retry
+          setActiveJobs((prev) =>
+            prev.map((j) =>
+              j.jobId === jobId ? { ...j, status: "failed" } : j,
+            ),
+          );
+          processQueueRef.current();
+        } else if (job.status === "cancelled") {
           stopPolling(jobId);
           setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
-          if (job.status === "failed") {
-            Alert.alert("İndirme başarısız", job.error ?? "Bilinmeyen bir hata oluştu.");
-          }
+          processQueueRef.current();
         }
       } catch {
-        // ignore transient network errors
+        // ignore transient errors
       }
     }, 2000);
-  }, [handleCompletion]);
+  };
 
-  const startDownload = useCallback(
-    async (
-      url: string,
-      formatId: string,
-      title: string,
-      thumbnail?: string,
-      outputExt?: string,
-    ) => {
-      // Request notification permission before first download
-      await requestNotificationPermission();
+  // ── _doStartDownload ──────────────────────────────────────────────────────
 
+  doStartRef.current = async (
+    url: string,
+    formatId: string,
+    title: string,
+    thumbnail?: string,
+    outputExt?: string,
+  ) => {
+    try {
       const { jobId } = await api.createJob(url, formatId, outputExt);
 
       setActiveJobs((prev) => [
@@ -271,6 +293,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         {
           jobId,
           url,
+          formatId,
+          outputExt,
           title,
           thumbnail,
           progress: 0,
@@ -281,15 +305,140 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ]);
 
       if (AppState.currentState === "active") {
-        // App is in foreground — use JS polling
         startPolling(jobId, title, thumbnail);
       } else {
-        // App is already in background — hand off directly to native service
         backgroundJobs.current.add(jobId);
-        DownloadService.startBackgroundJob(jobId, title, thumbnail ?? null, API_BASE_URL);
+        DownloadService.startBackgroundJob(
+          jobId,
+          title,
+          thumbnail ?? null,
+          API_BASE_URL,
+        );
+      }
+    } catch (e) {
+      console.error("[store] createJob failed:", e);
+    }
+  };
+
+  // ── Background service events ─────────────────────────────────────────────
+
+  useEffect(() => {
+    const progressSub = DownloadService.addProgressListener(
+      ({ jobId, progress, stage }) => {
+        setActiveJobs((prev) =>
+          prev.map((j) =>
+            j.jobId === jobId
+              ? {
+                  ...j,
+                  progress,
+                  stage: stage as DownloadStage,
+                  status: "active",
+                }
+              : j,
+          ),
+        );
+      },
+    );
+
+    const completedSub = DownloadService.addCompletedListener(
+      ({ jobId, title, savedToGallery }) => {
+        setActiveJobs((prev) => {
+          const job = prev.find((j) => j.jobId === jobId);
+          const entry: PersistedDownload = {
+            jobId,
+            title,
+            fileName: `${title}.mp4`,
+            mimeType: "video/mp4",
+            fileSizeBytes: 0,
+            type: "video",
+            savedAt: new Date().toISOString(),
+            savedToGallery,
+            thumbnail: job?.thumbnail,
+          };
+          setCompletedDownloads((prevC) => {
+            const next = [entry, ...prevC];
+            savePersistedDownloads(next);
+            return next;
+          });
+          backgroundJobs.current.delete(jobId);
+          const next = prev.filter((j) => j.jobId !== jobId);
+          setTimeout(() => processQueueRef.current(), 0);
+          return next;
+        });
+      },
+    );
+
+    const failedSub = DownloadService.addFailedListener(({ jobId }) => {
+      backgroundJobs.current.delete(jobId);
+      setActiveJobs((prev) =>
+        prev.map((j) =>
+          j.jobId === jobId ? { ...j, status: "failed" } : j,
+        ),
+      );
+      setTimeout(() => processQueueRef.current(), 0);
+    });
+
+    return () => {
+      progressSub.remove();
+      completedSub.remove();
+      failedSub.remove();
+    };
+  }, []);
+
+  // ── Background handoff ────────────────────────────────────────────────────
+
+  useEffect(() => {
+    const handleAppStateChange = (nextState: AppStateStatus) => {
+      if (nextState === "background" || nextState === "inactive") {
+        setActiveJobs((prev) => {
+          for (const job of prev) {
+            if (
+              !backgroundJobs.current.has(job.jobId) &&
+              job.status !== "failed" &&
+              job.status !== "completed" &&
+              job.status !== "cancelled"
+            ) {
+              stopPolling(job.jobId);
+              backgroundJobs.current.add(job.jobId);
+              DownloadService.startBackgroundJob(
+                job.jobId,
+                job.title,
+                job.thumbnail ?? null,
+                API_BASE_URL,
+              );
+            }
+          }
+          return prev;
+        });
+      }
+    };
+
+    const sub = AppState.addEventListener("change", handleAppStateChange);
+    return () => sub.remove();
+  }, []);
+
+  // ── Public actions ────────────────────────────────────────────────────────
+
+  const startDownload = useCallback(
+    async (
+      url: string,
+      formatId: string,
+      title: string,
+      thumbnail?: string,
+      outputExt?: string,
+    ) => {
+      if (settingsRef.current.notifications) {
+        await requestNotificationPermission();
+      }
+
+      if (runningCount() < MAX_CONCURRENT) {
+        await doStartRef.current(url, formatId, title, thumbnail, outputExt);
+      } else {
+        queueRef.current.push({ url, formatId, title, thumbnail, outputExt });
+        setQueuedJobs([...queueRef.current]);
       }
     },
-    [startPolling],
+    [],
   );
 
   const cancelJob = useCallback(async (jobId: string) => {
@@ -300,10 +449,33 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
     await api.deleteJob(jobId).catch(() => {});
     setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
+    processQueueRef.current();
+  }, []);
+
+  const retryDownload = useCallback((jobId: string) => {
+    const job = activeJobsRef.current.find((j) => j.jobId === jobId);
+    if (!job) return;
+    setActiveJobs((prev) => prev.filter((j) => j.jobId !== jobId));
+    // Schedule start after state update
+    setTimeout(() => {
+      doStartRef.current(
+        job.url,
+        job.formatId,
+        job.title,
+        job.thumbnail,
+        job.outputExt,
+      );
+    }, 0);
   }, []);
 
   const removeDownload = useCallback((jobId: string) => {
     setCompletedDownloads((prev) => {
+      const item = prev.find((d) => d.jobId === jobId);
+      if (item?.localPath) {
+        FileSystem.deleteAsync(item.localPath, { idempotent: true }).catch(
+          () => {},
+        );
+      }
       const next = prev.filter((d) => d.jobId !== jobId);
       savePersistedDownloads(next);
       return next;
@@ -314,9 +486,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         activeJobs,
+        queuedJobs,
         completedDownloads,
         startDownload,
         cancelJob,
+        retryDownload,
         removeDownload,
       }}
     >
