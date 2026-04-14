@@ -1,8 +1,9 @@
 import DownloadItemCard from "@/components/DownloadItemCard";
 import FormatPicker from "@/components/FormatPicker";
-import { C } from "@/constants/colors";
 import { api, InspectResult } from "@/services/api";
 import { useStore } from "@/store";
+import { useSettings } from "@/store/settings-context";
+import { useColors } from "@/store/theme-context";
 import {
   AlertDialog,
   Column,
@@ -25,13 +26,13 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   AppState,
-  Image,
-  Pressable,
+  Image, Platform, Pressable,
   Text,
   TextInput,
-  View,
+  View
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ShareIntent } from "worm-share-intent";
 
 function isUrl(text: string): boolean {
   try {
@@ -43,8 +44,10 @@ function isUrl(text: string): boolean {
 }
 
 export default function Home() {
+  const C = useColors();
   const { top, bottom } = useSafeAreaInsets();
-  const { activeJobs, startDownload, cancelJob } = useStore();
+  const { activeJobs, startDownload, cancelJob, retryDownload } = useStore();
+  const { settings } = useSettings();
 
   const [url, setUrl] = useState("");
   const [inputKey, setInputKey] = useState(0);
@@ -99,7 +102,28 @@ export default function Home() {
     }
   };
 
+  // ── Android Share Intent ────────────────────────────────────────────────
   useEffect(() => {
+    if (Platform.OS !== "android") return;
+
+    // Cold start: app was opened via a share intent
+    const initialUrl = ShareIntent.getInitialSharedUrl();
+    if (initialUrl) {
+      fetchUrlRef.current(initialUrl);
+      return;
+    }
+
+    // Warm start: app was already running when share was triggered
+    const sub = ShareIntent.addShareListener(({ url }) => {
+      fetchUrlRef.current(url);
+    });
+    return () => sub.remove();
+  }, []);
+
+  // ── Clipboard auto-detect ───────────────────────────────────────────────
+  useEffect(() => {
+    if (!settings.autoClipboard) return;
+
     const checkClipboard = async () => {
       const text = (await Clipboard.getStringAsync()).trim();
       if (!text || text === lastClipRef.current || !isUrl(text)) return;
@@ -111,19 +135,21 @@ export default function Home() {
 
     const sub = AppState.addEventListener("change", (state) => {
       if (state !== "active") return;
-      // Android'de uygulama tam odak almadan event gelir;
-      // kısa delay clipboard erişimini garantiler.
       setTimeout(checkClipboard, 300);
     });
 
     return () => sub.remove();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [settings.autoClipboard]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <View style={{ flex: 1, backgroundColor: C.bg, paddingTop: top }}>
       {/* ── Logo ── */}
       <Image
-        source={require("@/assets/worm.png")}
+        source={
+          C.isDark
+            ? require("@/assets/worm_light.png")
+            : require("@/assets/worm.png")
+        }
         resizeMode="contain"
         style={{ height: 24, width: "100%", marginTop: 16 }}
       />
@@ -185,7 +211,7 @@ export default function Home() {
             {inspecting ? (
               <ActivityIndicator size="small" color={C.iconFg} />
             ) : (
-              <Host matchContents colorScheme="light">
+              <Host matchContents colorScheme={C.isDark ? "dark" : "light"}>
                 <Icon
                   source={require("@/assets/send.xml")}
                   size={20}
@@ -202,7 +228,7 @@ export default function Home() {
         style={{
           fontFamily: "Poppins_400Regular",
           fontSize: 14,
-          color: "#000000",
+          color: C.textSecondary,
           textAlign: "center",
           marginTop: 12,
           marginHorizontal: 32,
@@ -235,7 +261,7 @@ export default function Home() {
       </View>
 
       {/* ── Download List ── */}
-      <Host colorScheme="light" style={{ flex: 1 }}>
+      <Host colorScheme={C.isDark ? "dark" : "light"} style={{ flex: 1 }}>
         {activeJobs.length === 0 ? (
           <Column
             verticalArrangement="top"
@@ -296,6 +322,7 @@ export default function Home() {
                 isFirst={index === 0}
                 isLast={index === activeJobs.length - 1}
                 onCancel={() => cancelJob(item.jobId)}
+                onRetry={() => retryDownload(item.jobId)}
               />
             ))}
           </LazyColumn>
@@ -315,7 +342,7 @@ export default function Home() {
 
       {/* ── Error Dialog ── */}
       {errorMsg && (
-        <Host matchContents colorScheme="light">
+        <Host matchContents colorScheme={C.isDark ? "dark" : "light"}>
           <AlertDialog onDismissRequest={() => setErrorMsg(null)}>
             <AlertDialog.Title>
               <JCText>Error</JCText>

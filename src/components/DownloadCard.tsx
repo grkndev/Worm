@@ -1,130 +1,232 @@
-import { C } from "@/constants/colors";
+import { ColorScheme } from "@/constants/themes";
+import { useColors } from "@/store/theme-context";
 import { formatBytes, formatDate } from "@/utils/format";
 import { CompletedDownload } from "@/store";
+import { Share2, Trash2 } from "lucide-react-native";
+import { useRouter } from "expo-router";
+import ReanimatedSwipeable from "react-native-gesture-handler/ReanimatedSwipeable";
+import Animated, {
+  SharedValue,
+  useAnimatedStyle,
+  interpolate,
+  Extrapolation,
+} from "react-native-reanimated";
+import React, { useMemo, useRef } from "react";
 import {
-  Column,
-  FilledTonalIconButton,
-  Icon,
-  Text as JCText,
-  Row,
-  Shape,
-  Surface,
-} from "@expo/ui/jetpack-compose";
-import {
-  clickable,
-  fillMaxSize,
-  fillMaxWidth,
-  padding,
-  size,
-  weight,
-} from "@expo/ui/jetpack-compose/modifiers";
-import React from "react";
-import { Image } from "react-native";
+  Image,
+  Pressable,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 const TYPE_LABEL = {
   video: "VIDEO",
   audio: "AUDIO",
-  image: "IMAGE",
-  document: "DOC",
 } as const;
 
-const TYPE_COLOR = {
-  video: "#B39DDB",
-  audio: "#9FA8DA",
-  image: "#80DEEA",
-  document: "#A5D6A7",
-} as const;
 
 type Props = {
   item: CompletedDownload;
   isFirst: boolean;
   isLast: boolean;
   onDelete: () => void;
-  onShare: () => void;
 };
 
-export default function DownloadCard({ item, isFirst, isLast, onDelete, onShare }: Props) {
+function DeleteAction({
+  prog,
+  onDelete,
+}: {
+  prog: SharedValue<number>;
+  onDelete: () => void;
+}) {
+  const C = useColors();
+  const animStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(prog.value, [0, 0.5], [0, 1], Extrapolation.CLAMP),
+    transform: [
+      {
+        scale: interpolate(prog.value, [0, 1], [0.85, 1], Extrapolation.CLAMP),
+      },
+    ],
+  }));
+
+  return (
+    <Animated.View
+      style={[
+        { justifyContent: "center", alignItems: "flex-end", paddingHorizontal: 8, backgroundColor: C.error, minWidth: 80 },
+        animStyle,
+      ]}
+    >
+      <Pressable
+        style={{ alignItems: "center", justifyContent: "center", gap: 4, paddingHorizontal: 12 }}
+        onPress={onDelete}
+        accessibilityLabel="Delete"
+        accessibilityRole="button"
+      >
+        <Trash2 size={20} color={C.onError} strokeWidth={2} />
+        <Text style={{ fontFamily: "Poppins_600SemiBold", fontSize: 11, color: C.onError }}>Delete</Text>
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+export default function DownloadCard({ item, isFirst, isLast, onDelete }: Props) {
+  const C = useColors();
+  const styles = useMemo(() => makeStyles(C), [C]);
+  const TYPE_COLOR = { video: C.primaryContainer, audio: C.secondaryContainer };
+  const TYPE_TEXT_COLOR = { video: C.onPrimaryContainer, audio: C.onSecondaryContainer };
+  const router = useRouter();
+  const swipeRef = useRef<any>(null);
+
   const topRadius = isFirst ? 28 : 12;
   const bottomRadius = isLast ? 28 : 12;
 
   const saveLabel = item.savedToGallery
-    ? item.type === "video" || item.type === "image"
-      ? "  · Added to gallery"
-      : "  · Saved to Downloads"
+    ? item.type === "video"
+      ? " · Gallery"
+      : " · Downloads"
     : item.localPath
-      ? "  · Saved to device"
+      ? " · Device"
       : "";
 
+  const handlePress = () => {
+    if (item.localPath) {
+      router.push({ pathname: "/player", params: { jobId: item.jobId } } as any);
+    } else {
+      Share.share({ message: item.title, title: item.fileName });
+    }
+  };
+
+  const handleShare = () => {
+    Share.share({ message: item.title, title: item.fileName });
+  };
+
+  const handleDelete = () => {
+    swipeRef.current?.close();
+    onDelete();
+  };
+
+  const renderRightActions = (
+    prog: SharedValue<number>,
+    _drag: SharedValue<number>,
+  ) => {
+    return <DeleteAction prog={prog} onDelete={handleDelete} />;
+  };
+
   return (
-    <Surface
-      color={C.cardBg}
-      shape={Shape.RoundedCorner({
-        cornerRadii: {
-          topStart: topRadius,
-          topEnd: topRadius,
-          bottomStart: bottomRadius,
-          bottomEnd: bottomRadius,
-        },
-      })}
-      modifiers={[fillMaxWidth(), clickable(onShare)]}
+    <ReanimatedSwipeable
+      ref={swipeRef}
+      friction={2}
+      rightThreshold={40}
+      renderRightActions={renderRightActions}
+      containerStyle={{
+        borderRadius: 0,
+        ...(isFirst && { borderTopLeftRadius: topRadius, borderTopRightRadius: topRadius }),
+        ...(isLast && { borderBottomLeftRadius: bottomRadius, borderBottomRightRadius: bottomRadius }),
+        overflow: "hidden",
+      }}
     >
-      <Row
-        verticalAlignment="center"
-        horizontalArrangement={{ spacedBy: 12 }}
-        modifiers={[fillMaxWidth(), padding(10, 12, 10, 12)]}
+      <Pressable
+        onPress={handlePress}
+        style={[
+          styles.card,
+          {
+            borderTopLeftRadius: topRadius,
+            borderTopRightRadius: topRadius,
+            borderBottomLeftRadius: bottomRadius,
+            borderBottomRightRadius: bottomRadius,
+          },
+        ]}
       >
+        {/* Thumbnail */}
         {item.thumbnail ? (
           <Image
             source={{ uri: item.thumbnail }}
-            style={{ width: 64, height: 64, borderRadius: 16 }}
+            style={styles.thumbnail}
             resizeMode="cover"
           />
         ) : (
-          <Surface
-            color={TYPE_COLOR[item.type]}
-            shape={Shape.RoundedCorner({
-              cornerRadii: { topStart: 16, topEnd: 16, bottomStart: 16, bottomEnd: 16 },
-            })}
-            modifiers={[size(64, 64)]}
+          <View
+            style={[
+              styles.thumbnail,
+              {
+                backgroundColor: TYPE_COLOR[item.type],
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            ]}
           >
-            <Column
-              verticalArrangement="center"
-              horizontalAlignment="center"
-              modifiers={[fillMaxSize()]}
-            >
-              <JCText color="#FFFFFF" style={{ typography: "labelSmall" }}>
-                {TYPE_LABEL[item.type]}
-              </JCText>
-            </Column>
-          </Surface>
+            <Text style={[styles.typeBadge, { color: TYPE_TEXT_COLOR[item.type] }]}>{TYPE_LABEL[item.type]}</Text>
+          </View>
         )}
 
-        <Column verticalArrangement={{ spacedBy: 3 }} modifiers={[weight(1)]}>
-          <JCText
-            maxLines={1}
-            overflow="ellipsis"
-            color={C.textPrimary}
-            style={{ typography: "bodyMedium" }}
-          >
+        {/* Info */}
+        <View style={styles.info}>
+          <Text style={styles.title} numberOfLines={1} ellipsizeMode="tail">
             {item.title}
-          </JCText>
-          <JCText color={C.textSecondary} style={{ typography: "bodySmall" }}>
+          </Text>
+          <Text style={styles.meta}>
             {`${formatBytes(item.fileSizeBytes)}  ·  ${formatDate(item.savedAt)}`}
             {saveLabel}
-          </JCText>
-        </Column>
+          </Text>
+        </View>
 
-        <FilledTonalIconButton
-          onClick={onDelete}
-          colors={{ containerColor: C.accentLight, contentColor: C.iconFg }}
+        {/* Share button */}
+        <Pressable
+          onPress={handleShare}
+          hitSlop={12}
+          accessibilityLabel="Share"
+          accessibilityRole="button"
+          style={styles.shareBtn}
         >
-          <Icon
-            source={require("@/assets/close.xml")}
-            size={16}
-            tint={C.iconFg}
-          />
-        </FilledTonalIconButton>
-      </Row>
-    </Surface>
+          <Share2 size={18} color={C.accent} strokeWidth={2} />
+        </Pressable>
+      </Pressable>
+    </ReanimatedSwipeable>
   );
+}
+
+function makeStyles(C: ColorScheme) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: C.cardBg,
+      flexDirection: "row",
+      alignItems: "center",
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      gap: 12,
+    },
+    thumbnail: {
+      width: 64,
+      height: 64,
+      borderRadius: 16,
+    },
+    typeBadge: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 10,
+      letterSpacing: 0.5,
+    },
+    info: {
+      flex: 1,
+      gap: 4,
+    },
+    title: {
+      fontFamily: "Poppins_600SemiBold",
+      fontSize: 14,
+      color: C.textPrimary,
+      lineHeight: 20,
+    },
+    meta: {
+      fontFamily: "Poppins_400Regular",
+      fontSize: 11,
+      color: C.textSecondary,
+      lineHeight: 16,
+    },
+    shareBtn: {
+      padding: 6,
+      borderRadius: 10,
+      backgroundColor: C.inputBg,
+    },
+  });
 }

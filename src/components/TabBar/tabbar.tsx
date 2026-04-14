@@ -1,4 +1,5 @@
 import { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import { useColors } from "@/store/theme-context";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
@@ -9,24 +10,23 @@ import {
   View,
 } from "react-native";
 
-import { Download, Home } from "lucide-react-native";
+import { Download, Home, Settings } from "lucide-react-native";
 
 const ICONS: Record<string, (color: string) => React.ReactNode> = {
-  index: (color) => <Home size={24} color={color} strokeWidth={2} />,
-  downloads: (color) => <Download size={24} color={color} strokeWidth={2} />,
+  index: (color) => <Home size={22} color={color} strokeWidth={2} />,
+  downloads: (color) => <Download size={22} color={color} strokeWidth={2} />,
+  settings: (color) => <Settings size={22} color={color} strokeWidth={2} />,
 };
 
 const LABELS: Record<string, string> = {
   index: "Home",
   downloads: "Downloads",
+  settings: "Settings",
 };
 
-const PURPLE_ACTIVE_BG = "#C4B0F0";
-const PURPLE_CONTAINER = "#E4DAFF";
-const ACTIVE_ICON_COLOR = "#1A0A3C";
-const INACTIVE_ICON_COLOR = "#7B5EA7";
-const ACTIVE_LABEL_COLOR = "#1A0A3C";
-const INACTIVE_LABEL_COLOR = "#7B5EA7";
+// Routes not in this set are hidden from the tab bar
+const VISIBLE_ROUTES = new Set(Object.keys(ICONS));
+
 
 interface TabItemProps {
   route: { key: string; name: string };
@@ -35,6 +35,7 @@ interface TabItemProps {
 }
 
 const TabItem: React.FC<TabItemProps> = ({ route, isActive, onPress }) => {
+  const C = useColors();
   const scaleAnim = useRef(new Animated.Value(isActive ? 1 : 0.95)).current;
   const bgAnim = useRef(new Animated.Value(isActive ? 1 : 0)).current;
 
@@ -57,19 +58,17 @@ const TabItem: React.FC<TabItemProps> = ({ route, isActive, onPress }) => {
 
   const bgColor = bgAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: ["transparent", PURPLE_ACTIVE_BG],
+    outputRange: ["transparent", C.primary],
   });
 
-  const iconColor = isActive ? ACTIVE_ICON_COLOR : INACTIVE_ICON_COLOR;
-  const labelColor = isActive ? ACTIVE_LABEL_COLOR : INACTIVE_LABEL_COLOR;
+  const iconColor = isActive ? C.onPrimary : C.onSurfaceVariant;
+  const labelColor = isActive ? C.onPrimary : C.onSurfaceVariant;
   const icon = ICONS[route.name]?.(iconColor);
   const label = LABELS[route.name] ?? route.name;
 
   return (
     <Pressable onPress={onPress} style={styles.tabPressable}>
-      {/* Outer node: scale (useNativeDriver: true) */}
       <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-        {/* Inner node: backgroundColor (useNativeDriver: false) — AYRI node */}
         <Animated.View style={[styles.tabInner, { backgroundColor: bgColor }]}>
           {icon}
           <Text style={[styles.label, { color: labelColor }]}>{label}</Text>
@@ -83,20 +82,24 @@ const TabBarComponent: React.FC<BottomTabBarProps> = ({
   state,
   navigation,
 }) => {
+  const C = useColors();
   return (
     <View style={styles.wrapper}>
-      <View style={styles.container}>
-        {state.routes.map((route, index) => {
-          const isActive = state.index === index;
-          return (
-            <TabItem
-              key={route.key}
-              route={route}
-              isActive={isActive}
-              onPress={() => navigation.navigate(route.name)}
-            />
-          );
-        })}
+      <View style={[styles.container, { backgroundColor: C.surfaceContainerHigh }]}>
+        {state.routes
+          .filter((r) => VISIBLE_ROUTES.has(r.name))
+          .map((route) => {
+            const globalIndex = state.routes.findIndex((r) => r.name === route.name);
+            const isActive = state.index === globalIndex;
+            return (
+              <TabItem
+                key={route.key}
+                route={route}
+                isActive={isActive}
+                onPress={() => navigation.navigate(route.name)}
+              />
+            );
+          })}
       </View>
     </View>
   );
@@ -111,9 +114,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   container: {
-    width: "55%",
+    width: "80%",
     flexDirection: "row",
-    backgroundColor: PURPLE_CONTAINER,
     borderRadius: 999,
     padding: 4,
     gap: 2,
@@ -126,14 +128,14 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 999,
     paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingHorizontal: 4,
     gap: 2,
   },
   label: {
-    fontSize: 12,
+    fontSize: 10,
     letterSpacing: 0.1,
     fontFamily: "Poppins_600SemiBold",
-    lineHeight: 18,
+    lineHeight: 16,
   },
 });
 

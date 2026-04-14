@@ -1,4 +1,4 @@
-import { C } from "@/constants/colors";
+import { useColors } from "@/store/theme-context";
 import { DownloadStage } from "@/services/api";
 import { ActiveJob } from "@/store";
 import {
@@ -16,8 +16,9 @@ import {
   padding,
   weight,
 } from "@expo/ui/jetpack-compose/modifiers";
+import { RefreshCw } from "lucide-react-native";
 import React, { useEffect, useRef, useState } from "react";
-import { Image } from "react-native";
+import { Image, Pressable, Text, View } from "react-native";
 
 const STAGE_LABELS: Record<DownloadStage, string> = {
   waiting: "Waiting...",
@@ -33,9 +34,17 @@ type Props = {
   isFirst: boolean;
   isLast: boolean;
   onCancel: () => void;
+  onRetry: () => void;
 };
 
-export default function DownloadItemCard({ item, isFirst, isLast, onCancel }: Props) {
+export default function DownloadItemCard({
+  item,
+  isFirst,
+  isLast,
+  onCancel,
+  onRetry,
+}: Props) {
+  const C = useColors();
   const topRadius = isFirst ? 28 : 12;
   const bottomRadius = isLast ? 28 : 12;
 
@@ -71,6 +80,8 @@ export default function DownloadItemCard({ item, isFirst, isLast, onCancel }: Pr
     };
   }, [item.progress]);
 
+  const isFailed = item.status === "failed";
+
   return (
     <Surface
       color={C.cardBg}
@@ -105,22 +116,64 @@ export default function DownloadItemCard({ item, isFirst, isLast, onCancel }: Pr
           >
             {item.title}
           </JCText>
-          <JCText color={C.textSecondary} style={{ typography: "bodySmall" }}>
-            {STAGE_LABELS[item.stage ?? "waiting"]}
-            {item.stage !== "waiting" && item.stage !== "done" && item.progress > 0
-              ? `  ${item.progress}%`
-              : ""}
-          </JCText>
-          <LinearWavyProgressIndicator
-            progress={displayProgress}
-            color={C.progressFg}
-            trackColor={C.progressBg}
-            modifiers={[fillMaxWidth()]}
-          />
+
+          {isFailed ? (
+            /* ── Failed state ── */
+            <View style={{ gap: 6 }}>
+              <JCText
+                color={C.error}
+                style={{ typography: "bodySmall" }}
+              >
+                Download failed
+              </JCText>
+              <Pressable
+                onPress={onRetry}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  alignSelf: "flex-start",
+                  backgroundColor: C.inputBg,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                }}
+              >
+                <RefreshCw size={12} color={C.accent} strokeWidth={2.5} />
+                <Text
+                  style={{
+                    fontFamily: "Poppins_600SemiBold",
+                    fontSize: 11,
+                    color: C.accent,
+                  }}
+                >
+                  Retry
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            /* ── Active / waiting state ── */
+            <>
+              <JCText color={C.textSecondary} style={{ typography: "bodySmall" }}>
+                {STAGE_LABELS[item.stage ?? "waiting"]}
+                {item.stage !== "waiting" &&
+                  item.stage !== "done" &&
+                  item.progress > 0
+                  ? `  ${item.progress}%`
+                  : ""}
+              </JCText>
+              <LinearWavyProgressIndicator
+                progress={displayProgress}
+                color={C.progressFg}
+                trackColor={C.progressBg}
+                modifiers={[fillMaxWidth()]}
+              />
+            </>
+          )}
         </Column>
 
         <FilledTonalIconButton
-          onClick={onCancel}
+          onClick={isFailed ? onCancel : onCancel}
           colors={{ containerColor: C.accentLight, contentColor: C.iconFg }}
         >
           <Icon

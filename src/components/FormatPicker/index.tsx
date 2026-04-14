@@ -1,4 +1,4 @@
-import { C } from "@/constants/colors";
+import { useColors } from "@/store/theme-context";
 import { InspectResult } from "@/services/api";
 import { formatBytes, formatDuration } from "@/utils/format";
 import {
@@ -50,6 +50,7 @@ export default function FormatPicker({
   onSelect,
   onClose,
 }: Props) {
+  const C = useColors();
   if (!visible || !result) return null;
 
   const videoFormats = deduplicateByHeight(
@@ -68,7 +69,7 @@ export default function FormatPicker({
   };
 
   return (
-    <Host matchContents colorScheme="light">
+    <Host matchContents colorScheme={C.isDark ? "dark" : "light"}>
       <ModalBottomSheet
         onDismissRequest={onClose}
         containerColor={C.bg}
@@ -193,7 +194,7 @@ export default function FormatPicker({
                 color={C.textSecondary}
                 style={{ typography: "bodySmall" }}
               >
-                Best audio quality · mp3
+                Best audio · mp3
               </JCText>
             </Column>
           </Surface>
